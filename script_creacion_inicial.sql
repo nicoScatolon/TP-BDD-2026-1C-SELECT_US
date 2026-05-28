@@ -71,7 +71,7 @@ CREATE SCHEMA SELECT_US;
 GO
 
 -- ---------------------------------------------------------
--- 1. Tablas Fuertes (Catálogos sin dependencias)
+-- 1. Tablas Maestras (Catálogos sin dependencias)
 -- ---------------------------------------------------------
 CREATE TABLE SELECT_US.Provincia (
     id_provincia BIGINT IDENTITY(1,1) PRIMARY KEY,
@@ -108,6 +108,11 @@ CREATE TABLE SELECT_US.Proveedor (
     nombre NVARCHAR(255),
     mail NVARCHAR(255),
     telefono NVARCHAR(255)
+);
+
+CREATE TABLE SELECT_US.Estado_Propuesta (
+    id_estado BIGINT IDENTITY(1,1) PRIMARY KEY,
+    nombre NVARCHAR(255) NOT NULL
 );
 
 -- ---------------------------------------------------------
@@ -169,6 +174,12 @@ CREATE TABLE SELECT_US.Excursion (
     id_proveedor BIGINT NOT NULL
 );
 
+CREATE TABLE SELECT_US.Venta_Propuesta (
+    id_venta BIGINT NOT NULL,
+    id_propuesta BIGINT NOT NULL,
+    PRIMARY KEY (id_venta, id_propuesta)
+);
+
 -- ---------------------------------------------------------
 -- 3. Entidades Principales
 -- ---------------------------------------------------------
@@ -187,7 +198,7 @@ CREATE TABLE SELECT_US.Agente (
     telefono NVARCHAR(255),
     mail NVARCHAR(255),
     fecha_nac DATE,
-    id_agencia BIGINT,
+    id_agencia BIGINT, --TODO pensar si tendria que ir  NOT NULL
     id_domicilio BIGINT
 );
 
@@ -250,6 +261,7 @@ CREATE TABLE SELECT_US.Propuesta (
     descuento DECIMAL(18,2),
     importe_total DECIMAL(18,2),
     estado NVARCHAR(255),
+    id_estado BIGINT NOT NULL,
     id_solicitud BIGINT NOT NULL,
     id_agente BIGINT NOT NULL
 );
@@ -261,7 +273,8 @@ CREATE TABLE SELECT_US.Venta (
     descuento DECIMAL(18,2),
     importe_total DECIMAL(18,2),
     id_cliente BIGINT NOT NULL,
-    id_propuesta BIGINT, -- Puede ser nulo si es venta directa
+    -- id_propuesta BIGINT, -- Puede ser nulo si es venta directa
+    -- No deberia existir
     id_canal_venta BIGINT NOT NULL,
     id_medio_pago BIGINT NOT NULL
 );
@@ -355,8 +368,10 @@ ALTER TABLE SELECT_US.Solicitud ADD CONSTRAINT FK_Sol_Agt FOREIGN KEY (id_agente
 ALTER TABLE SELECT_US.Detalle_Solicitud ADD CONSTRAINT FK_DetSol_Sol FOREIGN KEY (id_solicitud) REFERENCES SELECT_US.Solicitud(id_solicitud);
 ALTER TABLE SELECT_US.Propuesta ADD CONSTRAINT FK_Prop_Sol FOREIGN KEY (id_solicitud) REFERENCES SELECT_US.Solicitud(id_solicitud);
 ALTER TABLE SELECT_US.Propuesta ADD CONSTRAINT FK_Prop_Agt FOREIGN KEY (id_agente) REFERENCES SELECT_US.Agente(legajo);
+ALTER TABLE SELECT_US.Propuesta ADD CONSTRAINT FK_Prop_Estado FOREIGN KEY (id_estado) REFERENCES SELECT_US.Estado_Propuesta(id_estado);
+ALTER TABLE SELECT_US.Venta_Propuesta ADD CONSTRAINT FK_VP_Venta FOREIGN KEY (id_venta) REFERENCES SELECT_US.Venta(id_venta);
+ALTER TABLE SELECT_US.Venta_Propuesta ADD CONSTRAINT FK_VP_Prop FOREIGN KEY (id_propuesta) REFERENCES SELECT_US.Propuesta(id_propuesta);
 ALTER TABLE SELECT_US.Venta ADD CONSTRAINT FK_Ven_Cli FOREIGN KEY (id_cliente) REFERENCES SELECT_US.Cliente(id_cliente);
-ALTER TABLE SELECT_US.Venta ADD CONSTRAINT FK_Ven_Prop FOREIGN KEY (id_propuesta) REFERENCES SELECT_US.Propuesta(id_propuesta);
 ALTER TABLE SELECT_US.Venta ADD CONSTRAINT FK_Ven_Canal FOREIGN KEY (id_canal_venta) REFERENCES SELECT_US.Canal_Venta(id_canal_venta);
 ALTER TABLE SELECT_US.Venta ADD CONSTRAINT FK_Ven_Medio FOREIGN KEY (id_medio_pago) REFERENCES SELECT_US.Medio_Pago(id_medio_pago);
 ALTER TABLE SELECT_US.Reserva_Vuelo ADD CONSTRAINT FK_ResVuelo_Ven FOREIGN KEY (id_venta) REFERENCES SELECT_US.Venta(id_venta);
@@ -558,7 +573,15 @@ BEGIN
 END
 GO
 
-
+CREATE PROCEDURE SELECT_US.migrar_venta_propuesta
+AS
+BEGIN
+    INSERT INTO SELECT_US.Venta_Propuesta (id_venta, id_propuesta)
+    SELECT DISTINCT Venta_Nro_Venta, Propuesta_Nro_Propuesta
+    FROM gd_esquema.Maestra
+    WHERE Venta_Nro_Venta IS NOT NULL AND Propuesta_Nro_Propuesta IS NOT NULL;
+END
+GO
 
 
 -- =========================================================================================
@@ -692,7 +715,7 @@ AS
 BEGIN
     INSERT INTO SELECT_US.Propuesta (
         id_propuesta, fecha_emision, vigencia_hasta, fecha_desde, fecha_hasta, 
-        subtotal, descuento, importe_total, estado, id_solicitud, id_agente
+        subtotal, descuento, importe_total, id_estado, id_solicitud, id_agente
     )
     SELECT DISTINCT
         m.Propuesta_Nro_Propuesta,
@@ -703,10 +726,11 @@ BEGIN
         m.Propuesta_Subtotal,
         m.Propuesta_Descuento,
         m.Propuesta_Importe_Total,
-        m.Propuesta_Estado,
+        ep.id_estado,
         m.Solicitud_Nro_Solicitud,
         m.Agente_Legajo
     FROM gd_esquema.Maestra m
+    JOIN SELECT_US.Estado_Propuesta ep ON ep.nombre = m.Propuesta_Estado
     WHERE m.Propuesta_Nro_Propuesta IS NOT NULL;
 END
 GO
@@ -732,10 +756,24 @@ BEGIN
 END
 GO
 
+CREATE PROCEDURE SELECT_US.migrar_detalle_solicitudes
+AS
+BEGIN
+    INSERT INTO SELECT_US.Detalle_Solicitud (ciudad, cant_dias, observaciones, id_solicitud)
+    SELECT DISTINCT
+        m.Detalle_Solicitud_Ciudad,
+        m.Detalle_Solicitud_Cant_Dias_Aprox, -- Corregido
+        CAST(m.Detalle_Solicitud_Observaciones AS NVARCHAR(MAX)),
+        m.Solicitud_Nro_Solicitud
+    FROM gd_esquema.Maestra m
+    WHERE m.Detalle_Solicitud_Ciudad IS NOT NULL; 
+END
+GO
+
 CREATE PROCEDURE SELECT_US.migrar_ventas
 AS
 BEGIN
-    INSERT INTO SELECT_US.Venta (id_venta, fecha, subtotal, descuento, importe_total, id_cliente, id_propuesta, id_canal_venta, id_medio_pago)
+    INSERT INTO SELECT_US.Venta (id_venta, fecha, subtotal, descuento, importe_total, id_cliente, id_canal_venta, id_medio_pago)
     SELECT DISTINCT
         m.Venta_Nro_Venta,
         m.Venta_Fecha_Venta,
@@ -743,7 +781,6 @@ BEGIN
         m.Venta_Descuento,
         m.Venta_Importe_Total,
         c.id_cliente,
-        m.Propuesta_Nro_Propuesta, -- En el DER esto puede ser NULL si es venta directa
         cv.id_canal_venta,
         mp.id_medio_pago
     FROM gd_esquema.Maestra m
@@ -775,13 +812,118 @@ BEGIN
 END
 GO
 
-CREATE 
+CREATE PROCEDURE SELECT_US.migrar_reservas_habitaciones
+AS
+BEGIN
+    INSERT INTO SELECT_US.Reserva_Habitacion (cod_reserva, cantidad, precio_unitario, subtotal, id_venta, id_habitacion, fecha_desde, fecha_hasta)
+    SELECT DISTINCT
+        m.Detalle_Venta_Hospedaje_Cod_Reserva,
+        m.Detalle_Venta_Habitacion_Cantidad,
+        m.Detalle_Venta_Habitacion_Precio_Unitario,
+        m.Detalle_Venta_Habitacion_Subtotal,
+        m.Venta_Nro_Venta,
+        h.id_habitacion,
+        m.Detalle_Venta_Habitacion_Fecha_Desde,
+        m.Detalle_Venta_Habitacion_Fecha_Hasta
+    FROM gd_esquema.Maestra m
+    JOIN SELECT_US.Habitacion h ON h.nombre = m.Habitacion_Nombre
+    WHERE m.Detalle_Venta_Hospedaje_Cod_Reserva IS NOT NULL;
+END
+GO
 
---Completar los Stored Procedures faltantes: 
-    --Reserva_Habitacion y Reserva_Excursion.
-    --Propuesta_Vuelo y Propuesta_Habitacion.
-    --Encuesta y Valoracion_Aspecto
+CREATE PROCEDURE SELECT_US.migrar_reservas_excursiones
+AS
+BEGIN
+    INSERT INTO SELECT_US.Reserva_Excursion (cod_reserva, cantidad, precio_unitario, subtotal, fecha_reserva, id_venta, id_excursion)
+    SELECT DISTINCT
+        m.Detalle_Venta_Excursion_Cod_Reserva,
+        m.Detalle_Venta_Excursion_Cantidad,
+        m.Detalle_Venta_Excursion_Precio_Unitario,
+        m.Detalle_Venta_Excursion_Subtotal,
+        m.Detalle_Venta_Excursion_Fecha_Reserva,
+        m.Venta_Nro_Venta,
+        e.id_excursion
+    FROM gd_esquema.Maestra m
+    JOIN SELECT_US.Excursion e ON e.nombre = m.Excursion_Nombre
+    WHERE m.Detalle_Venta_Excursion_Cod_Reserva IS NOT NULL;
+END
+GO
 
+CREATE PROCEDURE SELECT_US.migrar_propuesta_vuelo
+AS
+BEGIN
+    INSERT INTO SELECT_US.Propuesta_Vuelo (id_propuesta, id_vuelo, cantidad, precio_unitario, subtotal)
+    SELECT DISTINCT
+        m.Propuesta_Nro_Propuesta,
+        v.id_vuelo,
+        m.Detalle_Propuesta_Vuelo_Cantidad_Pasajes,
+        m.Detalle_Propuesta_Vuelo_Precio,
+        m.Detalle_Propuesta_Vuelo_Subtotal
+    FROM gd_esquema.Maestra m
+    JOIN SELECT_US.Vuelo v ON 
+        v.fecha_salida = m.Vuelo_Fecha_Salida 
+        AND v.horario_salida = m.Vuelo_Horario_Salida
+        AND v.precio = m.Vuelo_Precio
+    WHERE m.Detalle_Propuesta_Vuelo_Cantidad_Pasajes IS NOT NULL;
+END
+GO
+
+CREATE PROCEDURE SELECT_US.migrar_propuesta_habitacion
+AS
+BEGIN
+    INSERT INTO SELECT_US.Propuesta_Habitacion (id_propuesta, id_habitacion, fecha_desde, fecha_hasta, cantidad, precio_unitario, subtotal)
+    SELECT DISTINCT
+        m.Propuesta_Nro_Propuesta,
+        h.id_habitacion,
+        m.Detalle_Propuesta_Habitacion_Fecha_Desde,
+        m.Detalle_Propuesta_Habitacion_Fecha_Hasta,
+        m.Detalle_Propuesta_Habitacion_Cantidad,
+        m.Detalle_Propuesta_Habitacion_Precio_Unitario,
+        m.Detalle_Propuesta_Habitacion_Subtotal
+    FROM gd_esquema.Maestra m
+    JOIN SELECT_US.Habitacion h ON h.nombre = m.Habitacion_Nombre
+    WHERE m.Detalle_Propuesta_Habitacion_Cantidad IS NOT NULL;
+END
+GO
+
+Create PROCEDURE SELECT_US.migrar_encuestas
+AS
+BEGIN
+    INSERT INTO SELECT_US.Encuesta (id_encuesta, fecha_realizacion, comentarios, id_cliente, id_agente)
+    SELECT DISTINCT
+        m.Encuesta_Codigo_Encuesta,
+        m.Encuesta_Fecha_Encuesta,
+        CAST(m.Encuesta_Comentarios AS NVARCHAR(MAX)),
+        c.id_cliente,
+        a.legajo
+    FROM gd_esquema.Maestra m
+    JOIN SELECT_US.Cliente c ON c.dni = m.Cliente_Dni
+    JOIN SELECT_US.Agente a ON a.legajo = m.Agente_Legajo
+    WHERE m.Encuesta_Codigo_Encuesta IS NOT NULL;
+END
+GO
+
+CREATE PROCEDURE SELECT_US.migrar_valoracion_aspecto
+AS
+BEGIN
+    INSERT INTO SELECT_US.Valoracion_Aspecto (id_encuesta, id_aspecto, puntaje)
+    SELECT DISTINCT
+        m.Encuesta_Codigo_Encuesta,
+        asp.id_aspecto,
+        m.Detalle_Encuesta_Puntaje
+    FROM gd_esquema.Maestra m
+    JOIN SELECT_US.Aspecto asp ON asp.nombre = m.Aspecto_Aspecto
+    WHERE m.Detalle_Encuesta_Puntaje IS NOT NULL;
+END
+GO
+
+CREATE PROCEDURE SELECT_US.migrar_estados_propuesta
+AS
+BEGIN
+    INSERT INTO SELECT_US.Estado_Propuesta (nombre)
+    SELECT DISTINCT Propuesta_Estado FROM gd_esquema.Maestra WHERE Propuesta_Estado IS NOT NULL;
+END
+GO
 
 -- =========================================================================================
 -- PARTE 4: EJECUCIÓN DE LA MIGRACIÓN
@@ -816,8 +958,12 @@ EXEC SELECT_US.migrar_solicitudes;
 EXEC SELECT_US.migrar_propuestas;
 EXEC SELECT_US.migrar_ventas;
 EXEC SELECT_US.migrar_reservas_vuelos;
--- EXEC SELECT_US.migrar_reservas_habitaciones;
--- EXEC SELECT_US.migrar_encuestas;
+EXEC SELECT_US.migrar_reservas_habitaciones;
+EXEC SELECT_US.migrar_reservas_excursiones;
+EXEC SELECT_US.migrar_propuesta_vuelo;
+EXEC SELECT_US.migrar_propuesta_habitacion;
+EXEC SELECT_US.migrar_encuestas;
+EXEC SELECT_US.migrar_valoracion_aspecto;
 GO
 
 -- =========================================================================================
@@ -850,3 +996,6 @@ Para este script, usé las localidades de Agencias, Agentes y Clientes que sí v
 -- Revisar logica de migrar_paises
 
 -- linea 535 revisar si pueden haber dni duplicados
+
+
+--Agregar detalle de solicitud
