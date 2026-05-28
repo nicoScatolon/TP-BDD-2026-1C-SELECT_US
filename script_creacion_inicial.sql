@@ -1,34 +1,43 @@
 USE [GD1C2026]
 GO
 
+-- =========================================================================================
+-- ZONA DE LIMPIEZA (DROP IF EXISTS)
+-- =========================================================================================
+
+-- 1. Tablas N a N y Detalles más profundos
+DROP TABLE IF EXISTS SELECT_US.Venta_Propuesta; -- ¡Faltaba esta!
 DROP TABLE IF EXISTS SELECT_US.Reserva_Vuelo;
 DROP TABLE IF EXISTS SELECT_US.Reserva_Habitacion;
 DROP TABLE IF EXISTS SELECT_US.Reserva_Excursion;
 DROP TABLE IF EXISTS SELECT_US.Propuesta_Vuelo;
 DROP TABLE IF EXISTS SELECT_US.Propuesta_Habitacion;
 DROP TABLE IF EXISTS SELECT_US.Valoracion_Aspecto;
+
+-- 2. Transaccionales
 DROP TABLE IF EXISTS SELECT_US.Encuesta;
 DROP TABLE IF EXISTS SELECT_US.Venta;
 DROP TABLE IF EXISTS SELECT_US.Propuesta;
 DROP TABLE IF EXISTS SELECT_US.Detalle_Solicitud;
 DROP TABLE IF EXISTS SELECT_US.Solicitud;
 
--- 2. Borramos las tablas maestras principales
+-- 3. Entidades Principales y Servicios
 DROP TABLE IF EXISTS SELECT_US.Vuelo;
+DROP TABLE IF EXISTS SELECT_US.Habitacion;
 DROP TABLE IF EXISTS SELECT_US.Cliente;
 DROP TABLE IF EXISTS SELECT_US.Agente;
 DROP TABLE IF EXISTS SELECT_US.Agencia;
 
--- 3. Borramos las tablas intermedias y servicios
+-- 4. Intermedias
 DROP TABLE IF EXISTS SELECT_US.Excursion;
-DROP TABLE IF EXISTS SELECT_US.Habitacion;
 DROP TABLE IF EXISTS SELECT_US.Hospedaje;
 DROP TABLE IF EXISTS SELECT_US.Aerolinea;
 DROP TABLE IF EXISTS SELECT_US.Aeropuerto;
 DROP TABLE IF EXISTS SELECT_US.Domicilio;
 DROP TABLE IF EXISTS SELECT_US.Localidad;
 
--- 4. Borramos las tablas fuertes (catálogos puros)
+-- 5. Fuertes
+DROP TABLE IF EXISTS SELECT_US.Estado_Propuesta; -- ¡Faltaba esta!
 DROP TABLE IF EXISTS SELECT_US.Proveedor;
 DROP TABLE IF EXISTS SELECT_US.Alianza;
 DROP TABLE IF EXISTS SELECT_US.Pais;
@@ -37,7 +46,7 @@ DROP TABLE IF EXISTS SELECT_US.Medio_Pago;
 DROP TABLE IF EXISTS SELECT_US.Canal_Venta;
 DROP TABLE IF EXISTS SELECT_US.Provincia;
 
--- 5. Borramos los Stored Procedures
+-- 6. Borramos los Stored Procedures (Incluyendo los nuevos)
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_provincias;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_paises;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_canales_venta;
@@ -45,22 +54,37 @@ DROP PROCEDURE IF EXISTS SELECT_US.migrar_medios_pago;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_aspectos;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_alianzas;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_proveedores;
+DROP PROCEDURE IF EXISTS SELECT_US.migrar_estados_propuesta; -- ¡Faltaba!
+
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_localidades;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_domicilios;
+DROP PROCEDURE IF EXISTS SELECT_US.migrar_aeropuertos;
+DROP PROCEDURE IF EXISTS SELECT_US.migrar_aerolineas;
+
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_agencias;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_clientes;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_agentes;
-DROP PROCEDURE IF EXISTS SELECT_US.migrar_aeropuertos;
-DROP PROCEDURE IF EXISTS SELECT_US.migrar_aerolineas;
+
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_vuelos;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_hospedajes;
+DROP PROCEDURE IF EXISTS SELECT_US.migrar_habitaciones; -- ¡Faltaba!
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_excursiones;
+
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_solicitudes;
+DROP PROCEDURE IF EXISTS SELECT_US.migrar_detalle_solicitudes; -- ¡Faltaba!
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_propuestas;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_ventas;
-DROP PROCEDURE IF EXISTS SELECT_US.migrar_reservas_vuelos;
+DROP PROCEDURE IF EXISTS SELECT_US.migrar_venta_propuesta; -- ¡Faltaba!
 
--- 6. Finalmente, borramos el esquema
+DROP PROCEDURE IF EXISTS SELECT_US.migrar_reservas_vuelos;
+DROP PROCEDURE IF EXISTS SELECT_US.migrar_reservas_habitaciones;
+DROP PROCEDURE IF EXISTS SELECT_US.migrar_reservas_excursiones;
+DROP PROCEDURE IF EXISTS SELECT_US.migrar_propuesta_vuelo;
+DROP PROCEDURE IF EXISTS SELECT_US.migrar_propuesta_habitacion;
+DROP PROCEDURE IF EXISTS SELECT_US.migrar_encuestas;
+DROP PROCEDURE IF EXISTS SELECT_US.migrar_valoracion_aspecto;
+
+-- 7. Finalmente, borramos el esquema
 DROP SCHEMA IF EXISTS SELECT_US;
 GO
 -- =========================================================================================
