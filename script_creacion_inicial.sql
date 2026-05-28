@@ -6,7 +6,7 @@ GO
 -- =========================================================================================
 
 -- 1. Tablas N a N y Detalles más profundos
-DROP TABLE IF EXISTS SELECT_US.Venta_Propuesta; -- ¡Faltaba esta!
+DROP TABLE IF EXISTS SELECT_US.Venta_Propuesta;
 DROP TABLE IF EXISTS SELECT_US.Reserva_Vuelo;
 DROP TABLE IF EXISTS SELECT_US.Reserva_Habitacion;
 DROP TABLE IF EXISTS SELECT_US.Reserva_Excursion;
@@ -29,6 +29,7 @@ DROP TABLE IF EXISTS SELECT_US.Agente;
 DROP TABLE IF EXISTS SELECT_US.Agencia;
 
 -- 4. Intermedias
+DROP TABLE IF EXISTS SELECT_US.Ciudad;
 DROP TABLE IF EXISTS SELECT_US.Excursion;
 DROP TABLE IF EXISTS SELECT_US.Hospedaje;
 DROP TABLE IF EXISTS SELECT_US.Aerolinea;
@@ -37,7 +38,7 @@ DROP TABLE IF EXISTS SELECT_US.Domicilio;
 DROP TABLE IF EXISTS SELECT_US.Localidad;
 
 -- 5. Fuertes
-DROP TABLE IF EXISTS SELECT_US.Estado_Propuesta; -- ¡Faltaba esta!
+DROP TABLE IF EXISTS SELECT_US.Estado_Propuesta;
 DROP TABLE IF EXISTS SELECT_US.Proveedor;
 DROP TABLE IF EXISTS SELECT_US.Alianza;
 DROP TABLE IF EXISTS SELECT_US.Pais;
@@ -54,7 +55,8 @@ DROP PROCEDURE IF EXISTS SELECT_US.migrar_medios_pago;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_aspectos;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_alianzas;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_proveedores;
-DROP PROCEDURE IF EXISTS SELECT_US.migrar_estados_propuesta; -- ¡Faltaba!
+DROP PROCEDURE IF EXISTS SELECT_US.migrar_estados_propuesta;
+DROP PROCEDURE IF EXISTS SELECT_US.migrar_ciudades;
 
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_localidades;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_domicilios;
@@ -67,14 +69,14 @@ DROP PROCEDURE IF EXISTS SELECT_US.migrar_agentes;
 
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_vuelos;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_hospedajes;
-DROP PROCEDURE IF EXISTS SELECT_US.migrar_habitaciones; -- ¡Faltaba!
+DROP PROCEDURE IF EXISTS SELECT_US.migrar_habitaciones;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_excursiones;
 
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_solicitudes;
-DROP PROCEDURE IF EXISTS SELECT_US.migrar_detalle_solicitudes; -- ¡Faltaba!
+DROP PROCEDURE IF EXISTS SELECT_US.migrar_detalle_solicitudes;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_propuestas;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_ventas;
-DROP PROCEDURE IF EXISTS SELECT_US.migrar_venta_propuesta; -- ¡Faltaba!
+DROP PROCEDURE IF EXISTS SELECT_US.migrar_venta_propuesta;
 
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_reservas_vuelos;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_reservas_habitaciones;
@@ -122,6 +124,12 @@ CREATE TABLE SELECT_US.Pais (
     nombre NVARCHAR(255) NOT NULL
 );
 
+CREATE TABLE SELECT_US.Ciudad (
+    id_ciudad BIGINT IDENTITY(1,1) PRIMARY KEY,
+    nombre NVARCHAR(255) NOT NULL,
+    id_pais BIGINT
+);
+
 CREATE TABLE SELECT_US.Alianza (
     id_alianza BIGINT IDENTITY(1,1) PRIMARY KEY,
     nombre NVARCHAR(255) NOT NULL
@@ -158,7 +166,7 @@ CREATE TABLE SELECT_US.Aeropuerto (
     id_aeropuerto BIGINT IDENTITY(1,1) PRIMARY KEY,
     codigo NVARCHAR(10),
     descripcion NVARCHAR(200),
-    ciudad NVARCHAR(255),
+    id_ciudad BIGINT NOT NULL,
     id_pais BIGINT NOT NULL
 );
 
@@ -177,7 +185,7 @@ CREATE TABLE SELECT_US.Hospedaje (
     check_in NVARCHAR(50),
     check_out NVARCHAR(50),
     incluye_desayuno BIT,
-    id_localidad BIGINT NOT NULL
+    id_ciudad BIGINT NOT NULL
 );
 
 CREATE TABLE SELECT_US.Habitacion (
@@ -269,7 +277,7 @@ CREATE TABLE SELECT_US.Solicitud (
 
 CREATE TABLE SELECT_US.Detalle_Solicitud (
     id_detalle BIGINT IDENTITY(1,1) PRIMARY KEY,
-    ciudad NVARCHAR(255),
+    id_ciudad BIGINT NOT NULL,
     cant_dias INT,
     observaciones NVARCHAR(MAX),
     id_solicitud BIGINT NOT NULL
@@ -371,12 +379,14 @@ CREATE TABLE SELECT_US.Valoracion_Aspecto (
 -- =========================================================================================
 -- CREACIÓN DE CLAVES FORÁNEAS (ALTER TABLES)
 -- =========================================================================================
+ALTER TABLE SELECT_US.Ciudad ADD CONSTRAINT FK_Ciu_Pais FOREIGN KEY (id_pais) REFERENCES SELECT_US.Pais(id_pais);
 ALTER TABLE SELECT_US.Localidad ADD CONSTRAINT FK_Loc_Prov FOREIGN KEY (id_provincia) REFERENCES SELECT_US.Provincia(id_provincia);
 ALTER TABLE SELECT_US.Domicilio ADD CONSTRAINT FK_Dom_Loc FOREIGN KEY (id_localidad) REFERENCES SELECT_US.Localidad(id_localidad);
 ALTER TABLE SELECT_US.Aeropuerto ADD CONSTRAINT FK_Aero_Pais FOREIGN KEY (id_pais) REFERENCES SELECT_US.Pais(id_pais);
+ALTER TABLE SELECT_US.Aeropuerto ADD CONSTRAINT FK_Aero_Ciudad FOREIGN KEY (id_ciudad) REFERENCES SELECT_US.Ciudad(id_ciudad);
 ALTER TABLE SELECT_US.Aerolinea ADD CONSTRAINT FK_AeroLin_Pais FOREIGN KEY (id_pais) REFERENCES SELECT_US.Pais(id_pais);
 ALTER TABLE SELECT_US.Aerolinea ADD CONSTRAINT FK_AeroLin_Alianza FOREIGN KEY (id_alianza) REFERENCES SELECT_US.Alianza(id_alianza);
-ALTER TABLE SELECT_US.Hospedaje ADD CONSTRAINT FK_Hosp_Loc FOREIGN KEY (id_localidad) REFERENCES SELECT_US.Localidad(id_localidad);
+ALTER TABLE SELECT_US.Hospedaje ADD CONSTRAINT FK_Hosp_Ciudad FOREIGN KEY (id_ciudad) REFERENCES SELECT_US.Ciudad(id_ciudad);
 ALTER TABLE SELECT_US.Habitacion ADD CONSTRAINT FK_Hab_Hosp FOREIGN KEY (id_hospedaje) REFERENCES SELECT_US.Hospedaje(id_hospedaje);
 ALTER TABLE SELECT_US.Excursion ADD CONSTRAINT FK_Exc_Prov FOREIGN KEY (id_proveedor) REFERENCES SELECT_US.Proveedor(id_proveedor);
 ALTER TABLE SELECT_US.Agencia ADD CONSTRAINT FK_Agencia_Dom FOREIGN KEY (id_domicilio) REFERENCES SELECT_US.Domicilio(id_domicilio);
@@ -389,6 +399,7 @@ ALTER TABLE SELECT_US.Vuelo ADD CONSTRAINT FK_Vuelo_AeroLin FOREIGN KEY (id_aero
 ALTER TABLE SELECT_US.Solicitud ADD CONSTRAINT FK_Sol_Cli FOREIGN KEY (id_cliente) REFERENCES SELECT_US.Cliente(id_cliente);
 ALTER TABLE SELECT_US.Solicitud ADD CONSTRAINT FK_Sol_Agt FOREIGN KEY (id_agente) REFERENCES SELECT_US.Agente(legajo);
 ALTER TABLE SELECT_US.Detalle_Solicitud ADD CONSTRAINT FK_DetSol_Sol FOREIGN KEY (id_solicitud) REFERENCES SELECT_US.Solicitud(id_solicitud);
+ALTER TABLE SELECT_US.Detalle_Solicitud ADD CONSTRAINT FK_DetSol_Ciudad FOREIGN KEY (id_ciudad) REFERENCES SELECT_US.Ciudad(id_ciudad);
 ALTER TABLE SELECT_US.Propuesta ADD CONSTRAINT FK_Prop_Sol FOREIGN KEY (id_solicitud) REFERENCES SELECT_US.Solicitud(id_solicitud);
 ALTER TABLE SELECT_US.Propuesta ADD CONSTRAINT FK_Prop_Agt FOREIGN KEY (id_agente) REFERENCES SELECT_US.Agente(legajo);
 ALTER TABLE SELECT_US.Propuesta ADD CONSTRAINT FK_Prop_Estado FOREIGN KEY (id_estado) REFERENCES SELECT_US.Estado_Propuesta(id_estado);
@@ -606,6 +617,40 @@ BEGIN
 END
 GO
 
+CREATE PROCEDURE SELECT_US.migrar_ciudades
+AS
+BEGIN
+    INSERT INTO SELECT_US.Ciudad (nombre, id_pais)
+    SELECT ciudad_original, MAX(id_pais)
+    FROM (
+        SELECT m.Aeropuerto_Salida_Ciudad as ciudad_original, p.id_pais 
+        FROM gd_esquema.Maestra m 
+        JOIN SELECT_US.Pais p ON p.nombre COLLATE Latin1_General_CI_AI = m.Aeropuerto_Salida_Pais COLLATE Latin1_General_CI_AI
+        WHERE m.Aeropuerto_Salida_Ciudad IS NOT NULL
+        
+        UNION
+        
+        SELECT m.Aeropuerto_Llegada_Ciudad as ciudad_original, p.id_pais 
+        FROM gd_esquema.Maestra m 
+        JOIN SELECT_US.Pais p ON p.nombre COLLATE Latin1_General_CI_AI = m.Aeropuerto_Llegada_Pais COLLATE Latin1_General_CI_AI
+        WHERE m.Aeropuerto_Llegada_Ciudad IS NOT NULL
+        
+        UNION
+        
+        SELECT m.Hospedaje_Ciudad as ciudad_original, p.id_pais 
+        FROM gd_esquema.Maestra m 
+        JOIN SELECT_US.Pais p ON p.nombre COLLATE Latin1_General_CI_AI = m.Hospedaje_Pais COLLATE Latin1_General_CI_AI
+        WHERE m.Hospedaje_Ciudad IS NOT NULL
+        
+        UNION
+        
+        SELECT m.Detalle_Solicitud_Ciudad as ciudad_original, NULL as id_pais 
+        FROM gd_esquema.Maestra m 
+        WHERE m.Detalle_Solicitud_Ciudad IS NOT NULL
+    ) AS ciudades_unidas
+    GROUP BY ciudad_original COLLATE Latin1_General_CI_AI;
+END
+GO
 
 -- =========================================================================================
 -- PARTE 3: STORED PROCEDURES DE SERVICIOS Y TRANSACCIONES
@@ -614,38 +659,33 @@ GO
 -- ---------------------------------------------------------
 -- 3.1 SPs de Servicios Turísticos
 -- ---------------------------------------------------------
-
 CREATE PROCEDURE SELECT_US.migrar_aeropuertos
 AS
 BEGIN
-    INSERT INTO SELECT_US.Aeropuerto (codigo, descripcion, ciudad, id_pais)
-    SELECT codigo, MAX(descripcion), MAX(ciudad), MAX(id_pais)
+    INSERT INTO SELECT_US.Aeropuerto (codigo, descripcion, id_ciudad, id_pais)
+    SELECT codigo, MAX(descripcion), MAX(id_ciudad), MAX(id_pais)
     FROM (
-        -- Bloque 1: Aeropuertos de Salida
         SELECT 
             m.Aeropuerto_Salida_Codigo as codigo, 
             m.Aeropuerto_Salida_Descripcion as descripcion, 
-            m.Aeropuerto_Salida_Ciudad as ciudad, 
+            c.id_ciudad, 
             p.id_pais
         FROM gd_esquema.Maestra m 
-        JOIN SELECT_US.Pais p 
-            ON m.Aeropuerto_Salida_Pais COLLATE Latin1_General_CI_AI = p.nombre COLLATE Latin1_General_CI_AI
+        JOIN SELECT_US.Pais p ON m.Aeropuerto_Salida_Pais COLLATE Latin1_General_CI_AI = p.nombre COLLATE Latin1_General_CI_AI
+        JOIN SELECT_US.Ciudad c ON m.Aeropuerto_Salida_Ciudad COLLATE Latin1_General_CI_AI = c.nombre COLLATE Latin1_General_CI_AI
         WHERE m.Aeropuerto_Salida_Codigo IS NOT NULL
-        
         UNION
-        
-        -- Bloque 2: Aeropuertos de Llegada
         SELECT 
             m.Aeropuerto_Llegada_Codigo as codigo, 
             m.Aeropuerto_Llegada_Descripcion as descripcion, 
-            m.Aeropuerto_Llegada_Ciudad as ciudad, 
+            c.id_ciudad, 
             p.id_pais
         FROM gd_esquema.Maestra m 
-        JOIN SELECT_US.Pais p 
-            ON m.Aeropuerto_Llegada_Pais COLLATE Latin1_General_CI_AI = p.nombre COLLATE Latin1_General_CI_AI
+        JOIN SELECT_US.Pais p ON m.Aeropuerto_Llegada_Pais COLLATE Latin1_General_CI_AI = p.nombre COLLATE Latin1_General_CI_AI
+        JOIN SELECT_US.Ciudad c ON m.Aeropuerto_Llegada_Ciudad COLLATE Latin1_General_CI_AI = c.nombre COLLATE Latin1_General_CI_AI
         WHERE m.Aeropuerto_Llegada_Codigo IS NOT NULL
     ) AS aeropuertos_unidos
-    GROUP BY codigo; -- Agrupamos por el código del aeropuerto (ej. EZE, AEP)
+    GROUP BY codigo;
 END
 GO
 
@@ -713,16 +753,16 @@ GO
 CREATE PROCEDURE SELECT_US.migrar_hospedajes
 AS
 BEGIN
-    INSERT INTO SELECT_US.Hospedaje (nombre, direccion, check_in, check_out, incluye_desayuno, id_localidad)
+    INSERT INTO SELECT_US.Hospedaje (nombre, direccion, check_in, check_out, incluye_desayuno, id_ciudad)
     SELECT DISTINCT
         m.Hospedaje_Nombre,
         m.Hospedaje_Direccion,
         m.Hospedaje_Check_In,
         m.Hospedaje_Check_Out,
         m.Hospedaje_Incluye_Desayuno,
-        l.id_localidad
+        c.id_ciudad
     FROM gd_esquema.Maestra m
-    JOIN SELECT_US.Localidad l ON l.nombre = m.Hospedaje_Ciudad -- Estrategia: Mapeamos Hospedaje_Ciudad a Localidad
+    JOIN SELECT_US.Ciudad c ON c.nombre COLLATE Latin1_General_CI_AI = m.Hospedaje_Ciudad COLLATE Latin1_General_CI_AI
     WHERE m.Hospedaje_Nombre IS NOT NULL;
 END
 GO
@@ -797,13 +837,14 @@ GO
 CREATE PROCEDURE SELECT_US.migrar_detalle_solicitudes
 AS
 BEGIN
-    INSERT INTO SELECT_US.Detalle_Solicitud (ciudad, cant_dias, observaciones, id_solicitud)
+    INSERT INTO SELECT_US.Detalle_Solicitud (id_ciudad, cant_dias, observaciones, id_solicitud)
     SELECT DISTINCT
-        m.Detalle_Solicitud_Ciudad,
-        m.Detalle_Solicitud_Cant_Dias_Aprox, -- Corregido
+        c.id_ciudad,
+        m.Detalle_Solicitud_Cant_Dias_Aprox,
         CAST(m.Detalle_Solicitud_Observaciones AS NVARCHAR(MAX)),
         m.Solicitud_Nro_Solicitud
     FROM gd_esquema.Maestra m
+    JOIN SELECT_US.Ciudad c ON c.nombre COLLATE Latin1_General_CI_AI = m.Detalle_Solicitud_Ciudad COLLATE Latin1_General_CI_AI
     WHERE m.Detalle_Solicitud_Ciudad IS NOT NULL; 
 END
 GO
@@ -969,6 +1010,7 @@ GO
 -- 1. Maestras puras
 EXEC SELECT_US.migrar_provincias;
 EXEC SELECT_US.migrar_paises;
+EXEC SELECT_US.migrar_ciudades;
 EXEC SELECT_US.migrar_canales_venta;
 EXEC SELECT_US.migrar_medios_pago;
 EXEC SELECT_US.migrar_aspectos;
@@ -1047,3 +1089,8 @@ Para este script, usé las localidades de Agencias, Agentes y Clientes que sí v
 
 
 --Agregar detalle de solicitud
+
+
+--Estado propuesta, Ciudad no existen, propuesta_venta
+
+--Todo relacionado con Habitacion, hospedaje no funciona
