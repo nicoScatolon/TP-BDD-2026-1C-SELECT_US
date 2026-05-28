@@ -3,6 +3,7 @@ GO
 
 -- =========================================================================================
 -- ZONA DE LIMPIEZA (DROP IF EXISTS)
+-- El orden es estrictamente desde las tablas hijas hacia las tablas padre
 -- =========================================================================================
 
 -- 1. Tablas N a N y Detalles más profundos
@@ -24,20 +25,20 @@ DROP TABLE IF EXISTS SELECT_US.Solicitud;
 -- 3. Entidades Principales y Servicios
 DROP TABLE IF EXISTS SELECT_US.Vuelo;
 DROP TABLE IF EXISTS SELECT_US.Habitacion;
+DROP TABLE IF EXISTS SELECT_US.Excursion;
 DROP TABLE IF EXISTS SELECT_US.Cliente;
 DROP TABLE IF EXISTS SELECT_US.Agente;
 DROP TABLE IF EXISTS SELECT_US.Agencia;
 
--- 4. Intermedias
-DROP TABLE IF EXISTS SELECT_US.Ciudad;
-DROP TABLE IF EXISTS SELECT_US.Excursion;
+-- 4. Intermedias (Dependen de las maestras)
 DROP TABLE IF EXISTS SELECT_US.Hospedaje;
 DROP TABLE IF EXISTS SELECT_US.Aerolinea;
 DROP TABLE IF EXISTS SELECT_US.Aeropuerto;
 DROP TABLE IF EXISTS SELECT_US.Domicilio;
 DROP TABLE IF EXISTS SELECT_US.Localidad;
+DROP TABLE IF EXISTS SELECT_US.Ciudad; 
 
--- 5. Fuertes
+-- 5. Fuertes (No dependen de nadie)
 DROP TABLE IF EXISTS SELECT_US.Estado_Propuesta;
 DROP TABLE IF EXISTS SELECT_US.Proveedor;
 DROP TABLE IF EXISTS SELECT_US.Alianza;
@@ -47,16 +48,16 @@ DROP TABLE IF EXISTS SELECT_US.Medio_Pago;
 DROP TABLE IF EXISTS SELECT_US.Canal_Venta;
 DROP TABLE IF EXISTS SELECT_US.Provincia;
 
--- 6. Borramos los Stored Procedures (Incluyendo los nuevos)
+-- 6. Borramos los Stored Procedures 
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_provincias;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_paises;
+DROP PROCEDURE IF EXISTS SELECT_US.migrar_ciudades;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_canales_venta;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_medios_pago;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_aspectos;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_alianzas;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_proveedores;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_estados_propuesta;
-DROP PROCEDURE IF EXISTS SELECT_US.migrar_ciudades;
 
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_localidades;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_domicilios;
@@ -69,14 +70,14 @@ DROP PROCEDURE IF EXISTS SELECT_US.migrar_agentes;
 
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_vuelos;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_hospedajes;
-DROP PROCEDURE IF EXISTS SELECT_US.migrar_habitaciones;
+DROP PROCEDURE IF EXISTS SELECT_US.migrar_habitaciones; 
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_excursiones;
 
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_solicitudes;
-DROP PROCEDURE IF EXISTS SELECT_US.migrar_detalle_solicitudes;
+DROP PROCEDURE IF EXISTS SELECT_US.migrar_detalle_solicitudes; 
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_propuestas;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_ventas;
-DROP PROCEDURE IF EXISTS SELECT_US.migrar_venta_propuesta;
+DROP PROCEDURE IF EXISTS SELECT_US.migrar_venta_propuesta; 
 
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_reservas_vuelos;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_reservas_habitaciones;
@@ -159,7 +160,7 @@ CREATE TABLE SELECT_US.Localidad (
 CREATE TABLE SELECT_US.Domicilio (
     id_domicilio BIGINT IDENTITY(1,1) PRIMARY KEY,
     direccion NVARCHAR(255),
-    id_localidad BIGINT NOT NULL
+    id_localidad BIGINT
 );
 
 CREATE TABLE SELECT_US.Aeropuerto (
@@ -181,10 +182,10 @@ CREATE TABLE SELECT_US.Aerolinea (
 CREATE TABLE SELECT_US.Hospedaje (
     id_hospedaje BIGINT IDENTITY(1,1) PRIMARY KEY,
     nombre NVARCHAR(255),
-    direccion NVARCHAR(255),
     check_in NVARCHAR(50),
     check_out NVARCHAR(50),
     incluye_desayuno BIT,
+    id_domicilio BIGINT NOT NULL,
     id_ciudad BIGINT NOT NULL
 );
 
@@ -219,7 +220,7 @@ CREATE TABLE SELECT_US.Agencia (
     id_agencia BIGINT PRIMARY KEY, -- Viene de Maestra, no es identity
     telefono NVARCHAR(255),
     mail NVARCHAR(255),
-    id_domicilio BIGINT NOT NULL
+    id_domicilio BIGINT
 );
 
 CREATE TABLE SELECT_US.Agente (
@@ -230,7 +231,7 @@ CREATE TABLE SELECT_US.Agente (
     telefono NVARCHAR(255),
     mail NVARCHAR(255),
     fecha_nac DATE,
-    id_agencia BIGINT, --TODO pensar si tendria que ir  NOT NULL
+    id_agencia BIGINT,
     id_domicilio BIGINT
 );
 
@@ -387,6 +388,7 @@ ALTER TABLE SELECT_US.Aeropuerto ADD CONSTRAINT FK_Aero_Ciudad FOREIGN KEY (id_c
 ALTER TABLE SELECT_US.Aerolinea ADD CONSTRAINT FK_AeroLin_Pais FOREIGN KEY (id_pais) REFERENCES SELECT_US.Pais(id_pais);
 ALTER TABLE SELECT_US.Aerolinea ADD CONSTRAINT FK_AeroLin_Alianza FOREIGN KEY (id_alianza) REFERENCES SELECT_US.Alianza(id_alianza);
 ALTER TABLE SELECT_US.Hospedaje ADD CONSTRAINT FK_Hosp_Ciudad FOREIGN KEY (id_ciudad) REFERENCES SELECT_US.Ciudad(id_ciudad);
+ALTER TABLE SELECT_US.Hospedaje ADD CONSTRAINT FK_Hosp_Dom FOREIGN KEY (id_domicilio) REFERENCES SELECT_US.Domicilio(id_domicilio);
 ALTER TABLE SELECT_US.Habitacion ADD CONSTRAINT FK_Hab_Hosp FOREIGN KEY (id_hospedaje) REFERENCES SELECT_US.Hospedaje(id_hospedaje);
 ALTER TABLE SELECT_US.Excursion ADD CONSTRAINT FK_Exc_Prov FOREIGN KEY (id_proveedor) REFERENCES SELECT_US.Proveedor(id_proveedor);
 ALTER TABLE SELECT_US.Agencia ADD CONSTRAINT FK_Agencia_Dom FOREIGN KEY (id_domicilio) REFERENCES SELECT_US.Domicilio(id_domicilio);
@@ -515,35 +517,66 @@ GO
 CREATE PROCEDURE SELECT_US.migrar_localidades
 AS
 BEGIN
-    -- Juntamos todas las localidades con sus respectivas provincias
     INSERT INTO SELECT_US.Localidad (nombre, id_provincia)
-    SELECT DISTINCT m.Agencia_Localidad, p.id_provincia 
-    FROM gd_esquema.Maestra m JOIN SELECT_US.Provincia p ON m.Agencia_Provincia = p.nombre WHERE m.Agencia_Localidad IS NOT NULL
-    UNION
-    SELECT DISTINCT m.Agente_Localidad, p.id_provincia 
-    FROM gd_esquema.Maestra m JOIN SELECT_US.Provincia p ON m.Agente_Provincia = p.nombre WHERE m.Agente_Localidad IS NOT NULL
-    UNION
-    SELECT DISTINCT m.Cliente_Localidad, p.id_provincia 
-    FROM gd_esquema.Maestra m JOIN SELECT_US.Provincia p ON m.Cliente_Provincia = p.nombre WHERE m.Cliente_Localidad IS NOT NULL;
+    SELECT MAX(nombre_loc), MAX(id_provincia)
+    FROM (
+        SELECT m.Agencia_Localidad as nombre_loc, p.id_provincia 
+        FROM gd_esquema.Maestra m 
+        left JOIN SELECT_US.Provincia p ON p.nombre COLLATE Latin1_General_CI_AI = m.Agencia_Provincia COLLATE Latin1_General_CI_AI WHERE m.Agencia_Localidad IS NOT NULL
+        UNION
+        SELECT m.Agente_Localidad as nombre_loc, p.id_provincia 
+        FROM gd_esquema.Maestra m 
+        left JOIN SELECT_US.Provincia p ON p.nombre COLLATE Latin1_General_CI_AI = m.Agente_Provincia COLLATE Latin1_General_CI_AI WHERE m.Agente_Localidad IS NOT NULL
+        UNION
+        SELECT m.Cliente_Localidad as nombre_loc, p.id_provincia 
+        FROM gd_esquema.Maestra m 
+        left JOIN SELECT_US.Provincia p ON p.nombre COLLATE Latin1_General_CI_AI = m.Cliente_Provincia COLLATE Latin1_General_CI_AI WHERE m.Cliente_Localidad IS NOT NULL
+    ) AS locs
+    GROUP BY nombre_loc COLLATE Latin1_General_CI_AI, id_provincia;
 END
 GO
 
 CREATE PROCEDURE SELECT_US.migrar_domicilios
 AS
 BEGIN
-    -- Mismo concepto que localidades, unimos las direcciones asociándolas a su localidad
     INSERT INTO SELECT_US.Domicilio (direccion, id_localidad)
-    SELECT DISTINCT m.Agencia_Direccion, l.id_localidad
-    FROM gd_esquema.Maestra m JOIN SELECT_US.Localidad l ON m.Agencia_Localidad = l.nombre WHERE m.Agencia_Direccion IS NOT NULL
-    UNION
-    SELECT DISTINCT m.Agente_Direccion, l.id_localidad
-    FROM gd_esquema.Maestra m JOIN SELECT_US.Localidad l ON m.Agente_Localidad = l.nombre WHERE m.Agente_Direccion IS NOT NULL
-    UNION
-    SELECT DISTINCT m.Cliente_Direccion, l.id_localidad
-    FROM gd_esquema.Maestra m JOIN SELECT_US.Localidad l ON m.Cliente_Localidad = l.nombre WHERE m.Cliente_Direccion IS NOT NULL;
+    SELECT 
+        MAX(direccion),
+        id_localidad 
+    FROM (
+        SELECT m.Agencia_Direccion as direccion, l.id_localidad
+        FROM gd_esquema.Maestra m
+        LEFT JOIN SELECT_US.Provincia p ON p.nombre COLLATE Latin1_General_CI_AI = m.Agencia_Provincia COLLATE Latin1_General_CI_AI
+        LEFT JOIN SELECT_US.Localidad l ON l.nombre COLLATE Latin1_General_CI_AI = m.Agencia_Localidad COLLATE Latin1_General_CI_AI AND l.id_provincia = p.id_provincia
+        WHERE m.Agencia_Direccion IS NOT NULL
+        
+        UNION
+        
+        SELECT m.Agente_Direccion as direccion, l.id_localidad
+        FROM gd_esquema.Maestra m
+        LEFT JOIN SELECT_US.Provincia p ON p.nombre COLLATE Latin1_General_CI_AI = m.Agente_Provincia COLLATE Latin1_General_CI_AI
+        LEFT JOIN SELECT_US.Localidad l ON l.nombre COLLATE Latin1_General_CI_AI = m.Agente_Localidad COLLATE Latin1_General_CI_AI AND l.id_provincia = p.id_provincia
+        WHERE m.Agente_Direccion IS NOT NULL
+        
+        UNION
+        
+        SELECT m.Cliente_Direccion as direccion, l.id_localidad
+        FROM gd_esquema.Maestra m
+        LEFT JOIN SELECT_US.Provincia p ON p.nombre COLLATE Latin1_General_CI_AI = m.Cliente_Provincia COLLATE Latin1_General_CI_AI
+        LEFT JOIN SELECT_US.Localidad l ON l.nombre COLLATE Latin1_General_CI_AI = m.Cliente_Localidad COLLATE Latin1_General_CI_AI AND l.id_provincia = p.id_provincia
+        WHERE m.Cliente_Direccion IS NOT NULL
+
+        UNION
+        
+        -- ¡AGREGAMOS LAS DIRECCIONES DE LOS HOSPEDAJES!
+        -- Como el hospedaje no tiene localidad en la Maestra, forzamos un NULL
+        SELECT m.Hospedaje_Direccion as direccion, NULL as id_localidad
+        FROM gd_esquema.Maestra m
+        WHERE m.Hospedaje_Direccion IS NOT NULL
+    ) AS doms
+    GROUP BY direccion COLLATE Latin1_General_CI_AI, id_localidad;
 END
 GO
-
 -- ---------------------------------------------------------
 -- SPs de Entidades Principales (Clientes, Agentes, Agencias)
 -- ---------------------------------------------------------
@@ -552,14 +585,16 @@ CREATE PROCEDURE SELECT_US.migrar_agencias
 AS
 BEGIN
     INSERT INTO SELECT_US.Agencia (id_agencia, telefono, mail, id_domicilio)
-    SELECT DISTINCT 
+    SELECT 
         m.Agencia_Nro_Agencia, 
         MAX(m.Agencia_Telefono), 
         MAX(m.Agencia_Mail), 
         MAX(d.id_domicilio)
     FROM gd_esquema.Maestra m
-    JOIN SELECT_US.Localidad l ON l.nombre = m.Agencia_Localidad
-    JOIN SELECT_US.Domicilio d ON d.direccion = m.Agencia_Direccion AND d.id_localidad = l.id_localidad
+    LEFT JOIN SELECT_US.Provincia p ON p.nombre COLLATE Latin1_General_CI_AI = m.Agencia_Provincia COLLATE Latin1_General_CI_AI
+    LEFT JOIN SELECT_US.Localidad l ON l.nombre COLLATE Latin1_General_CI_AI = m.Agencia_Localidad COLLATE Latin1_General_CI_AI AND l.id_provincia = p.id_provincia
+    LEFT JOIN SELECT_US.Domicilio d ON d.direccion COLLATE Latin1_General_CI_AI = m.Agencia_Direccion COLLATE Latin1_General_CI_AI 
+        AND (d.id_localidad = l.id_localidad OR (d.id_localidad IS NULL AND l.id_localidad IS NULL))
     WHERE m.Agencia_Nro_Agencia IS NOT NULL
     GROUP BY m.Agencia_Nro_Agencia;
 END
@@ -578,10 +613,11 @@ BEGIN
         MAX(m.Cliente_Fecha_Nac),
         MAX(d.id_domicilio)
     FROM gd_esquema.Maestra m
-    JOIN SELECT_US.Localidad l ON l.nombre = m.Cliente_Localidad
-    JOIN SELECT_US.Domicilio d ON d.direccion = m.Cliente_Direccion AND d.id_localidad = l.id_localidad
+    LEFT JOIN SELECT_US.Provincia p ON p.nombre COLLATE Latin1_General_CI_AI = m.Cliente_Provincia COLLATE Latin1_General_CI_AI
+    LEFT JOIN SELECT_US.Localidad l ON l.nombre COLLATE Latin1_General_CI_AI = m.Cliente_Localidad COLLATE Latin1_General_CI_AI AND l.id_provincia = p.id_provincia
+    LEFT JOIN SELECT_US.Domicilio d ON d.direccion COLLATE Latin1_General_CI_AI = m.Cliente_Direccion COLLATE Latin1_General_CI_AI AND d.id_localidad = l.id_localidad
     WHERE m.Cliente_Dni IS NOT NULL
-    GROUP BY m.Cliente_Dni; -- Agrupamos por DNI para limpiar los duplicados sucios de la maestra
+    GROUP BY m.Cliente_Dni; 
 END
 GO
 
@@ -600,8 +636,9 @@ BEGIN
         MAX(m.Agencia_Nro_Agencia),
         MAX(d.id_domicilio)
     FROM gd_esquema.Maestra m
-    JOIN SELECT_US.Localidad l ON l.nombre = m.Agente_Localidad
-    JOIN SELECT_US.Domicilio d ON d.direccion = m.Agente_Direccion AND d.id_localidad = l.id_localidad
+    LEFT JOIN SELECT_US.Provincia p ON p.nombre COLLATE Latin1_General_CI_AI = m.Agente_Provincia COLLATE Latin1_General_CI_AI
+    LEFT JOIN SELECT_US.Localidad l ON l.nombre COLLATE Latin1_General_CI_AI = m.Agente_Localidad COLLATE Latin1_General_CI_AI AND l.id_provincia = p.id_provincia
+    LEFT JOIN SELECT_US.Domicilio d ON d.direccion COLLATE Latin1_General_CI_AI = m.Agente_Direccion COLLATE Latin1_General_CI_AI AND d.id_localidad = l.id_localidad
     WHERE m.Agente_Legajo IS NOT NULL
     GROUP BY m.Agente_Legajo;
 END
@@ -621,7 +658,9 @@ CREATE PROCEDURE SELECT_US.migrar_ciudades
 AS
 BEGIN
     INSERT INTO SELECT_US.Ciudad (nombre, id_pais)
-    SELECT ciudad_original, MAX(id_pais)
+    SELECT 
+        MAX(ciudad_original),
+        MAX(id_pais)
     FROM (
         SELECT m.Aeropuerto_Salida_Ciudad as ciudad_original, p.id_pais 
         FROM gd_esquema.Maestra m 
@@ -745,7 +784,8 @@ BEGIN
         m.Habitacion_Precio_Noche,
         h.id_hospedaje
     FROM gd_esquema.Maestra m
-    JOIN SELECT_US.Hospedaje h ON h.nombre = m.Hospedaje_Nombre
+    JOIN SELECT_US.Ciudad c ON c.nombre COLLATE Latin1_General_CI_AI = m.Hospedaje_Ciudad COLLATE Latin1_General_CI_AI
+    JOIN SELECT_US.Hospedaje h ON h.nombre = m.Hospedaje_Nombre AND h.id_ciudad = c.id_ciudad
     WHERE m.Habitacion_Nombre IS NOT NULL;
 END
 GO
@@ -753,17 +793,20 @@ GO
 CREATE PROCEDURE SELECT_US.migrar_hospedajes
 AS
 BEGIN
-    INSERT INTO SELECT_US.Hospedaje (nombre, direccion, check_in, check_out, incluye_desayuno, id_ciudad)
-    SELECT DISTINCT
+    INSERT INTO SELECT_US.Hospedaje (nombre, check_in, check_out, incluye_desayuno, id_ciudad, id_domicilio)
+    SELECT 
         m.Hospedaje_Nombre,
-        m.Hospedaje_Direccion,
-        m.Hospedaje_Check_In,
-        m.Hospedaje_Check_Out,
-        m.Hospedaje_Incluye_Desayuno,
-        c.id_ciudad
+        MAX(m.Hospedaje_Check_In),
+        MAX(m.Hospedaje_Check_Out),
+        CAST(MAX(CAST(m.Hospedaje_Incluye_Desayuno AS INT)) AS BIT), 
+        c.id_ciudad,
+        MAX(d.id_domicilio)
     FROM gd_esquema.Maestra m
     JOIN SELECT_US.Ciudad c ON c.nombre COLLATE Latin1_General_CI_AI = m.Hospedaje_Ciudad COLLATE Latin1_General_CI_AI
-    WHERE m.Hospedaje_Nombre IS NOT NULL;
+    JOIN SELECT_US.Domicilio d ON d.direccion COLLATE Latin1_General_CI_AI = m.Hospedaje_Direccion COLLATE Latin1_General_CI_AI 
+        AND d.id_localidad IS NULL
+    WHERE m.Hospedaje_Nombre IS NOT NULL
+    GROUP BY m.Hospedaje_Nombre, c.id_ciudad;
 END
 GO
 
@@ -905,7 +948,9 @@ BEGIN
         m.Detalle_Venta_Hospedaje_Fecha_Desde,
         m.Detalle_Venta_Hospedaje_Fecha_Hasta
     FROM gd_esquema.Maestra m
-    JOIN SELECT_US.Habitacion h ON h.nombre_habitacion = m.Habitacion_Nombre
+    JOIN SELECT_US.Ciudad c ON c.nombre COLLATE Latin1_General_CI_AI = m.Hospedaje_Ciudad COLLATE Latin1_General_CI_AI
+    JOIN SELECT_US.Hospedaje hosp ON hosp.nombre = m.Hospedaje_Nombre AND hosp.id_ciudad = c.id_ciudad
+    JOIN SELECT_US.Habitacion h ON h.nombre_habitacion = m.Habitacion_Nombre AND h.id_hospedaje = hosp.id_hospedaje
     WHERE m.Detalle_Venta_Hospedaje_Cod_Reserva IS NOT NULL;
 END
 GO
@@ -916,14 +961,15 @@ BEGIN
     INSERT INTO SELECT_US.Reserva_Excursion (cod_reserva, cantidad, precio_unitario, subtotal, fecha_reserva, id_venta, id_excursion)
     SELECT DISTINCT
         m.Detalle_Venta_Excursion_Cod_Reserva,
-        m.Detalle_Venta_Excursion_Cant,
+        m.Detalle_Venta_Excursion_Cant, -- Corregido (en la maestra dice Cant)
         m.Detalle_Venta_Excursion_Precio_Unitario,
         m.Detalle_Venta_Excursion_Subtotal,
         m.Detalle_Venta_Excursion_Fecha_Reserva,
         m.Venta_Nro_Venta,
         e.id_excursion
     FROM gd_esquema.Maestra m
-    JOIN SELECT_US.Excursion e ON e.nombre = m.Excursion_Nombre
+    JOIN SELECT_US.Proveedor p ON p.nombre = m.Proveedor_Nombre
+    JOIN SELECT_US.Excursion e ON e.nombre = m.Excursion_Nombre AND e.id_proveedor = p.id_proveedor
     WHERE m.Detalle_Venta_Excursion_Cod_Reserva IS NOT NULL;
 END
 GO
@@ -956,11 +1002,13 @@ BEGIN
         h.id_habitacion,
         m.Detalle_Propuesta_Hospedaje_Fecha_Desde,
         m.Detalle_Propuesta_Hospedaje_Fecha_Hasta,
-        m.Detalle_Propuesta_Hospedaje_Cant, -- ¡Ojo acá que en la maestra se llama Cant, no Cantidad!
+        m.Detalle_Propuesta_Hospedaje_Cant,
         m.Detalle_Propuesta_Hospedaje_Precio,
         m.Detalle_Propuesta_Hospedaje_Subtotal
     FROM gd_esquema.Maestra m
-    JOIN SELECT_US.Habitacion h ON h.nombre_habitacion = m.Habitacion_Nombre
+    JOIN SELECT_US.Ciudad c ON c.nombre COLLATE Latin1_General_CI_AI = m.Hospedaje_Ciudad COLLATE Latin1_General_CI_AI
+    JOIN SELECT_US.Hospedaje hosp ON hosp.nombre = m.Hospedaje_Nombre AND hosp.id_ciudad = c.id_ciudad
+    JOIN SELECT_US.Habitacion h ON h.nombre_habitacion = m.Habitacion_Nombre AND h.id_hospedaje = hosp.id_hospedaje
     WHERE m.Detalle_Propuesta_Hospedaje_Cant IS NOT NULL;
 END
 GO
@@ -1031,6 +1079,7 @@ EXEC SELECT_US.migrar_agentes;
 -- 4. Servicios
 EXEC SELECT_US.migrar_vuelos;
 EXEC SELECT_US.migrar_hospedajes;
+EXEC SELECT_US.migrar_habitaciones;
 EXEC SELECT_US.migrar_excursiones;
 
 
@@ -1045,7 +1094,6 @@ EXEC SELECT_US.migrar_venta_propuesta; -- El nuevo intermedio
 
 -- Reservas de Ventas
 EXEC SELECT_US.migrar_reservas_vuelos;
-EXEC SELECT_US.migrar_habitaciones; -- Faltaba cargar las habitaciones antes de reservarlas
 EXEC SELECT_US.migrar_reservas_habitaciones;
 EXEC SELECT_US.migrar_reservas_excursiones;
 
