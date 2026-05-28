@@ -851,7 +851,7 @@ BEGIN
     INSERT INTO SELECT_US.Reserva_Excursion (cod_reserva, cantidad, precio_unitario, subtotal, fecha_reserva, id_venta, id_excursion)
     SELECT DISTINCT
         m.Detalle_Venta_Excursion_Cod_Reserva,
-        m.Detalle_Venta_Excursion_Cantidad,
+        m.Detalle_Venta_Excursion_Cant,
         m.Detalle_Venta_Excursion_Precio_Unitario,
         m.Detalle_Venta_Excursion_Subtotal,
         m.Detalle_Venta_Excursion_Fecha_Reserva,
@@ -870,7 +870,7 @@ BEGIN
     SELECT DISTINCT
         m.Propuesta_Nro_Propuesta,
         v.id_vuelo,
-        m.Detalle_Propuesta_Vuelo_Cantidad_Pasajes,
+        m.Detalle_Propuesta_Vuelo_Cant_Pasajes,
         m.Detalle_Propuesta_Vuelo_Precio,
         m.Detalle_Propuesta_Vuelo_Subtotal
     FROM gd_esquema.Maestra m
@@ -878,7 +878,7 @@ BEGIN
         v.fecha_salida = m.Vuelo_Fecha_Salida 
         AND v.horario_salida = m.Vuelo_Horario_Salida
         AND v.precio = m.Vuelo_Precio
-    WHERE m.Detalle_Propuesta_Vuelo_Cantidad_Pasajes IS NOT NULL;
+    WHERE m.Detalle_Propuesta_Vuelo_Cant_Pasajes IS NOT NULL;
 END
 GO
 
