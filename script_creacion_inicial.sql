@@ -260,7 +260,6 @@ CREATE TABLE SELECT_US.Propuesta (
     subtotal DECIMAL(18,2),
     descuento DECIMAL(18,2),
     importe_total DECIMAL(18,2),
-    estado NVARCHAR(255),
     id_estado BIGINT NOT NULL,
     id_solicitud BIGINT NOT NULL,
     id_agente BIGINT NOT NULL
@@ -672,6 +671,21 @@ BEGIN
 END
 GO
 
+CREATE PROCEDURE SELECT_US.migrar_habitaciones
+AS
+BEGIN
+    INSERT INTO SELECT_US.Habitacion (nombre_habitacion, descripcion, precio_habitacion, id_hospedaje)
+    SELECT DISTINCT
+        m.Habitacion_Nombre,
+        CAST(m.Habitacion_Descripcion AS NVARCHAR(MAX)),
+        m.Habitacion_Precio_Noche,
+        h.id_hospedaje
+    FROM gd_esquema.Maestra m
+    JOIN SELECT_US.Hospedaje h ON h.nombre = m.Hospedaje_Nombre
+    WHERE m.Habitacion_Nombre IS NOT NULL;
+END
+GO
+
 CREATE PROCEDURE SELECT_US.migrar_hospedajes
 AS
 BEGIN
@@ -818,15 +832,15 @@ BEGIN
     INSERT INTO SELECT_US.Reserva_Habitacion (cod_reserva, cantidad, precio_unitario, subtotal, id_venta, id_habitacion, fecha_desde, fecha_hasta)
     SELECT DISTINCT
         m.Detalle_Venta_Hospedaje_Cod_Reserva,
-        m.Detalle_Venta_Habitacion_Cantidad,
-        m.Detalle_Venta_Habitacion_Precio_Unitario,
-        m.Detalle_Venta_Habitacion_Subtotal,
+        m.Detalle_Venta_Hospedaje_Cantidad,
+        m.Detalle_Venta_Hospedaje_Precio_Unitario,
+        m.Detalle_Venta_Hospedaje_Subtotal,
         m.Venta_Nro_Venta,
         h.id_habitacion,
-        m.Detalle_Venta_Habitacion_Fecha_Desde,
-        m.Detalle_Venta_Habitacion_Fecha_Hasta
+        m.Detalle_Venta_Hospedaje_Fecha_Desde,
+        m.Detalle_Venta_Hospedaje_Fecha_Hasta
     FROM gd_esquema.Maestra m
-    JOIN SELECT_US.Habitacion h ON h.nombre = m.Habitacion_Nombre
+    JOIN SELECT_US.Habitacion h ON h.nombre_habitacion = m.Habitacion_Nombre
     WHERE m.Detalle_Venta_Hospedaje_Cod_Reserva IS NOT NULL;
 END
 GO
@@ -875,14 +889,14 @@ BEGIN
     SELECT DISTINCT
         m.Propuesta_Nro_Propuesta,
         h.id_habitacion,
-        m.Detalle_Propuesta_Habitacion_Fecha_Desde,
-        m.Detalle_Propuesta_Habitacion_Fecha_Hasta,
-        m.Detalle_Propuesta_Habitacion_Cantidad,
-        m.Detalle_Propuesta_Habitacion_Precio_Unitario,
-        m.Detalle_Propuesta_Habitacion_Subtotal
+        m.Detalle_Propuesta_Hospedaje_Fecha_Desde,
+        m.Detalle_Propuesta_Hospedaje_Fecha_Hasta,
+        m.Detalle_Propuesta_Hospedaje_Cant, -- ¡Ojo acá que en la maestra se llama Cant, no Cantidad!
+        m.Detalle_Propuesta_Hospedaje_Precio,
+        m.Detalle_Propuesta_Hospedaje_Subtotal
     FROM gd_esquema.Maestra m
-    JOIN SELECT_US.Habitacion h ON h.nombre = m.Habitacion_Nombre
-    WHERE m.Detalle_Propuesta_Habitacion_Cantidad IS NOT NULL;
+    JOIN SELECT_US.Habitacion h ON h.nombre_habitacion = m.Habitacion_Nombre
+    WHERE m.Detalle_Propuesta_Hospedaje_Cant IS NOT NULL;
 END
 GO
 
@@ -953,13 +967,23 @@ EXEC SELECT_US.migrar_vuelos;
 EXEC SELECT_US.migrar_hospedajes;
 EXEC SELECT_US.migrar_excursiones;
 
--- 5. Transacciones y Detalles
+
+EXEC SELECT_US.migrar_estados_propuesta;
+
+-- Transacciones
 EXEC SELECT_US.migrar_solicitudes;
+EXEC SELECT_US.migrar_detalle_solicitudes; -- Faltaba ejecutar este
 EXEC SELECT_US.migrar_propuestas;
 EXEC SELECT_US.migrar_ventas;
+EXEC SELECT_US.migrar_venta_propuesta; -- El nuevo intermedio
+
+-- Reservas de Ventas
 EXEC SELECT_US.migrar_reservas_vuelos;
+EXEC SELECT_US.migrar_habitaciones; -- Faltaba cargar las habitaciones antes de reservarlas
 EXEC SELECT_US.migrar_reservas_habitaciones;
 EXEC SELECT_US.migrar_reservas_excursiones;
+
+-- Detalles de Propuestas y Encuestas
 EXEC SELECT_US.migrar_propuesta_vuelo;
 EXEC SELECT_US.migrar_propuesta_habitacion;
 EXEC SELECT_US.migrar_encuestas;
