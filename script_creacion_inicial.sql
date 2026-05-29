@@ -1,12 +1,8 @@
 USE [GD1C2026]
 GO
-
--- =========================================================================================
--- ZONA DE LIMPIEZA (DROP IF EXISTS)
--- El orden es estrictamente desde las tablas hijas hacia las tablas padre
--- =========================================================================================
-
--- 1. Tablas N a N y Detalles más profundos
+-- ==========================================================================================
+-- DROP DE TABLAS
+-- ==========================================================================================
 DROP TABLE IF EXISTS SELECT_US.Venta_Propuesta;
 DROP TABLE IF EXISTS SELECT_US.Reserva_Vuelo;
 DROP TABLE IF EXISTS SELECT_US.Reserva_Habitacion;
@@ -14,31 +10,23 @@ DROP TABLE IF EXISTS SELECT_US.Reserva_Excursion;
 DROP TABLE IF EXISTS SELECT_US.Propuesta_Vuelo;
 DROP TABLE IF EXISTS SELECT_US.Propuesta_Habitacion;
 DROP TABLE IF EXISTS SELECT_US.Valoracion_Aspecto;
-
--- 2. Transaccionales
 DROP TABLE IF EXISTS SELECT_US.Encuesta;
 DROP TABLE IF EXISTS SELECT_US.Venta;
 DROP TABLE IF EXISTS SELECT_US.Propuesta;
 DROP TABLE IF EXISTS SELECT_US.Detalle_Solicitud;
 DROP TABLE IF EXISTS SELECT_US.Solicitud;
-
--- 3. Entidades Principales y Servicios
 DROP TABLE IF EXISTS SELECT_US.Vuelo;
 DROP TABLE IF EXISTS SELECT_US.Habitacion;
 DROP TABLE IF EXISTS SELECT_US.Excursion;
 DROP TABLE IF EXISTS SELECT_US.Cliente;
 DROP TABLE IF EXISTS SELECT_US.Agente;
 DROP TABLE IF EXISTS SELECT_US.Agencia;
-
--- 4. Intermedias (Dependen de las maestras)
 DROP TABLE IF EXISTS SELECT_US.Hospedaje;
 DROP TABLE IF EXISTS SELECT_US.Aerolinea;
 DROP TABLE IF EXISTS SELECT_US.Aeropuerto;
 DROP TABLE IF EXISTS SELECT_US.Domicilio;
 DROP TABLE IF EXISTS SELECT_US.Localidad;
 DROP TABLE IF EXISTS SELECT_US.Ciudad; 
-
--- 5. Fuertes (No dependen de nadie)
 DROP TABLE IF EXISTS SELECT_US.Estado_Propuesta;
 DROP TABLE IF EXISTS SELECT_US.Proveedor;
 DROP TABLE IF EXISTS SELECT_US.Alianza;
@@ -47,8 +35,9 @@ DROP TABLE IF EXISTS SELECT_US.Aspecto;
 DROP TABLE IF EXISTS SELECT_US.Medio_Pago;
 DROP TABLE IF EXISTS SELECT_US.Canal_Venta;
 DROP TABLE IF EXISTS SELECT_US.Provincia;
-
--- 6. Borramos los Stored Procedures 
+-- ==========================================================================================
+-- DROP DE PROCEDURES
+-- ==========================================================================================
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_provincias;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_paises;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_ciudades;
@@ -58,27 +47,22 @@ DROP PROCEDURE IF EXISTS SELECT_US.migrar_aspectos;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_alianzas;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_proveedores;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_estados_propuesta;
-
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_localidades;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_domicilios;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_aeropuertos;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_aerolineas;
-
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_agencias;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_clientes;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_agentes;
-
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_vuelos;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_hospedajes;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_habitaciones; 
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_excursiones;
-
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_solicitudes;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_detalle_solicitudes; 
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_propuestas;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_ventas;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_venta_propuesta; 
-
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_reservas_vuelos;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_reservas_habitaciones;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_reservas_excursiones;
@@ -86,20 +70,21 @@ DROP PROCEDURE IF EXISTS SELECT_US.migrar_propuesta_vuelo;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_propuesta_habitacion;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_encuestas;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_valoracion_aspecto;
-
--- 7. Finalmente, borramos el esquema
+-- ==========================================================================================
+-- DROP DE SCHEMA
+-- ==========================================================================================
 DROP SCHEMA IF EXISTS SELECT_US;
 GO
--- =========================================================================================
--- PARTE 1: CREACIÓN DEL ESQUEMA Y TABLAS (DDL)
--- =========================================================================================
 
+
+-- ==========================================================================================
+-- CREACION DE SCHEMA
+-- ==========================================================================================
 CREATE SCHEMA SELECT_US;
 GO
-
--- ---------------------------------------------------------
--- 1. Tablas Maestras (Catálogos sin dependencias)
--- ---------------------------------------------------------
+-- ==========================================================================================
+-- CREACION DE TABLAS
+-- ==========================================================================================
 CREATE TABLE SELECT_US.Provincia (
     id_provincia BIGINT IDENTITY(1,1) PRIMARY KEY,
     nombre NVARCHAR(255) NOT NULL
@@ -128,7 +113,8 @@ CREATE TABLE SELECT_US.Pais (
 CREATE TABLE SELECT_US.Ciudad (
     id_ciudad BIGINT IDENTITY(1,1) PRIMARY KEY,
     nombre NVARCHAR(255) NOT NULL,
-    id_pais BIGINT
+    id_pais BIGINT,
+    CONSTRAINT FK_Ciu_Pais FOREIGN KEY (id_pais) REFERENCES SELECT_US.Pais(id_pais)
 );
 
 CREATE TABLE SELECT_US.Alianza (
@@ -148,19 +134,18 @@ CREATE TABLE SELECT_US.Estado_Propuesta (
     nombre NVARCHAR(255) NOT NULL
 );
 
--- ---------------------------------------------------------
--- 2. Tablas Intermedias (Dependencias simples)
--- ---------------------------------------------------------
 CREATE TABLE SELECT_US.Localidad (
     id_localidad BIGINT IDENTITY(1,1) PRIMARY KEY,
     nombre NVARCHAR(255) NOT NULL,
-    id_provincia BIGINT NOT NULL
+    id_provincia BIGINT,
+    CONSTRAINT FK_Loc_Prov FOREIGN KEY (id_provincia) REFERENCES SELECT_US.Provincia(id_provincia)
 );
 
 CREATE TABLE SELECT_US.Domicilio (
     id_domicilio BIGINT IDENTITY(1,1) PRIMARY KEY,
     direccion NVARCHAR(255),
-    id_localidad BIGINT
+    id_localidad BIGINT,
+    CONSTRAINT FK_Dom_Loc FOREIGN KEY (id_localidad) REFERENCES SELECT_US.Localidad(id_localidad)
 );
 
 CREATE TABLE SELECT_US.Aeropuerto (
@@ -168,7 +153,9 @@ CREATE TABLE SELECT_US.Aeropuerto (
     codigo NVARCHAR(10),
     descripcion NVARCHAR(200),
     id_ciudad BIGINT NOT NULL,
-    id_pais BIGINT NOT NULL
+    id_pais BIGINT NOT NULL,
+    CONSTRAINT FK_Aero_Pais FOREIGN KEY (id_pais) REFERENCES SELECT_US.Pais(id_pais),
+    CONSTRAINT FK_Aero_Ciudad FOREIGN KEY (id_ciudad) REFERENCES SELECT_US.Ciudad(id_ciudad)
 );
 
 CREATE TABLE SELECT_US.Aerolinea (
@@ -176,7 +163,9 @@ CREATE TABLE SELECT_US.Aerolinea (
     codigo NVARCHAR(255),
     nombre NVARCHAR(255),
     id_pais BIGINT NOT NULL,
-    id_alianza BIGINT -- Puede ser NULL si no tiene
+    id_alianza BIGINT, -- Puede ser NULL si no tiene
+    CONSTRAINT FK_AeroLin_Pais FOREIGN KEY (id_pais) REFERENCES SELECT_US.Pais(id_pais),
+    CONSTRAINT FK_AeroLin_Alianza FOREIGN KEY (id_alianza) REFERENCES SELECT_US.Alianza(id_alianza)
 );
 
 CREATE TABLE SELECT_US.Hospedaje (
@@ -186,7 +175,9 @@ CREATE TABLE SELECT_US.Hospedaje (
     check_out NVARCHAR(50),
     incluye_desayuno BIT,
     id_domicilio BIGINT NOT NULL,
-    id_ciudad BIGINT NOT NULL
+    id_ciudad BIGINT NOT NULL,
+    CONSTRAINT FK_Hosp_Ciudad FOREIGN KEY (id_ciudad) REFERENCES SELECT_US.Ciudad(id_ciudad),
+    CONSTRAINT FK_Hosp_Dom FOREIGN KEY (id_domicilio) REFERENCES SELECT_US.Domicilio(id_domicilio)
 );
 
 CREATE TABLE SELECT_US.Habitacion (
@@ -194,7 +185,8 @@ CREATE TABLE SELECT_US.Habitacion (
     nombre_habitacion NVARCHAR(255),
     descripcion NVARCHAR(MAX),
     precio_habitacion DECIMAL(18,2),
-    id_hospedaje BIGINT NOT NULL
+    id_hospedaje BIGINT NOT NULL,
+    CONSTRAINT FK_Hab_Hosp FOREIGN KEY (id_hospedaje) REFERENCES SELECT_US.Hospedaje(id_hospedaje)
 );
 
 CREATE TABLE SELECT_US.Excursion (
@@ -204,27 +196,22 @@ CREATE TABLE SELECT_US.Excursion (
     horario NVARCHAR(50),
     duracion INT,
     precio DECIMAL(18,2),
-    id_proveedor BIGINT NOT NULL
+    id_proveedor BIGINT NOT NULL,
+    CONSTRAINT FK_Exc_Prov FOREIGN KEY (id_proveedor) REFERENCES SELECT_US.Proveedor(id_proveedor)
 );
 
-CREATE TABLE SELECT_US.Venta_Propuesta (
-    id_venta BIGINT NOT NULL,
-    id_propuesta BIGINT NOT NULL,
-    PRIMARY KEY (id_venta, id_propuesta)
-);
 
--- ---------------------------------------------------------
--- 3. Entidades Principales
--- ---------------------------------------------------------
 CREATE TABLE SELECT_US.Agencia (
-    id_agencia BIGINT PRIMARY KEY, -- Viene de Maestra, no es identity
+    id_agencia BIGINT PRIMARY KEY,
     telefono NVARCHAR(255),
     mail NVARCHAR(255),
-    id_domicilio BIGINT
+    id_domicilio BIGINT,
+    CONSTRAINT FK_Agencia_Dom FOREIGN KEY (id_domicilio) REFERENCES SELECT_US.Domicilio(id_domicilio)
+
 );
 
 CREATE TABLE SELECT_US.Agente (
-    legajo BIGINT PRIMARY KEY, -- Viene de Maestra
+    legajo BIGINT PRIMARY KEY,
     nombre NVARCHAR(255),
     apellido NVARCHAR(255),
     dni NVARCHAR(255),
@@ -232,7 +219,10 @@ CREATE TABLE SELECT_US.Agente (
     mail NVARCHAR(255),
     fecha_nac DATE,
     id_agencia BIGINT,
-    id_domicilio BIGINT
+    id_domicilio BIGINT,
+    CONSTRAINT FK_Agente_Agencia FOREIGN KEY (id_agencia) REFERENCES SELECT_US.Agencia(id_agencia),
+    CONSTRAINT FK_Agente_Dom FOREIGN KEY (id_domicilio) REFERENCES SELECT_US.Domicilio(id_domicilio)
+
 );
 
 CREATE TABLE SELECT_US.Cliente (
@@ -243,7 +233,8 @@ CREATE TABLE SELECT_US.Cliente (
     telefono NVARCHAR(255),
     mail NVARCHAR(255),
     fecha_nac DATE,
-    id_domicilio BIGINT
+    id_domicilio BIGINT,
+    CONSTRAINT FK_Cli_Dom FOREIGN KEY (id_domicilio) REFERENCES SELECT_US.Domicilio(id_domicilio)
 );
 
 CREATE TABLE SELECT_US.Vuelo (
@@ -258,12 +249,12 @@ CREATE TABLE SELECT_US.Vuelo (
     incluye_valija BIT,
     id_aeropuerto_salida BIGINT NOT NULL,
     id_aeropuerto_llegada BIGINT NOT NULL,
-    id_aerolinea BIGINT NOT NULL
+    id_aerolinea BIGINT NOT NULL,
+    CONSTRAINT FK_Vuelo_AeroSalida FOREIGN KEY (id_aeropuerto_salida) REFERENCES SELECT_US.Aeropuerto(id_aeropuerto),
+    CONSTRAINT FK_Vuelo_AeroLlegada FOREIGN KEY (id_aeropuerto_llegada) REFERENCES SELECT_US.Aeropuerto(id_aeropuerto),
+    CONSTRAINT FK_Vuelo_AeroLin FOREIGN KEY (id_aerolinea) REFERENCES SELECT_US.Aerolinea(id_aerolinea)
 );
 
--- ---------------------------------------------------------
--- 4. Tablas Transaccionales
--- ---------------------------------------------------------
 CREATE TABLE SELECT_US.Solicitud (
     id_solicitud BIGINT PRIMARY KEY,
     fecha_sol DATE,
@@ -273,7 +264,9 @@ CREATE TABLE SELECT_US.Solicitud (
     observaciones NVARCHAR(MAX),
     presupuesto_estimado DECIMAL(18,2),
     id_cliente BIGINT NOT NULL,
-    id_agente BIGINT NOT NULL
+    id_agente BIGINT NOT NULL,
+    CONSTRAINT FK_Sol_Cli FOREIGN KEY (id_cliente) REFERENCES SELECT_US.Cliente(id_cliente),
+    CONSTRAINT FK_Sol_Agt FOREIGN KEY (id_agente) REFERENCES SELECT_US.Agente(legajo)
 );
 
 CREATE TABLE SELECT_US.Detalle_Solicitud (
@@ -281,7 +274,9 @@ CREATE TABLE SELECT_US.Detalle_Solicitud (
     id_ciudad BIGINT NOT NULL,
     cant_dias INT,
     observaciones NVARCHAR(MAX),
-    id_solicitud BIGINT NOT NULL
+    id_solicitud BIGINT NOT NULL,
+    CONSTRAINT FK_DetSol_Sol FOREIGN KEY (id_solicitud) REFERENCES SELECT_US.Solicitud(id_solicitud),
+    CONSTRAINT FK_DetSol_Ciudad FOREIGN KEY (id_ciudad) REFERENCES SELECT_US.Ciudad(id_ciudad)
 );
 
 CREATE TABLE SELECT_US.Propuesta (
@@ -295,7 +290,11 @@ CREATE TABLE SELECT_US.Propuesta (
     importe_total DECIMAL(18,2),
     id_estado BIGINT NOT NULL,
     id_solicitud BIGINT NOT NULL,
-    id_agente BIGINT NOT NULL
+    id_agente BIGINT NOT NULL,
+    CONSTRAINT FK_Prop_Sol FOREIGN KEY (id_solicitud) REFERENCES SELECT_US.Solicitud(id_solicitud),
+    CONSTRAINT FK_Prop_Agt FOREIGN KEY (id_agente) REFERENCES SELECT_US.Agente(legajo),
+    CONSTRAINT FK_Prop_Estado FOREIGN KEY (id_estado) REFERENCES SELECT_US.Estado_Propuesta(id_estado)
+
 );
 
 CREATE TABLE SELECT_US.Venta (
@@ -305,20 +304,32 @@ CREATE TABLE SELECT_US.Venta (
     descuento DECIMAL(18,2),
     importe_total DECIMAL(18,2),
     id_cliente BIGINT NOT NULL,
-    -- id_propuesta BIGINT, -- Puede ser nulo si es venta directa
-    -- No deberia existir
     id_canal_venta BIGINT NOT NULL,
-    id_medio_pago BIGINT NOT NULL
+    id_medio_pago BIGINT NOT NULL,
+    CONSTRAINT FK_Ven_Cli FOREIGN KEY (id_cliente) REFERENCES SELECT_US.Cliente(id_cliente),
+    CONSTRAINT FK_Ven_Canal FOREIGN KEY (id_canal_venta) REFERENCES SELECT_US.Canal_Venta(id_canal_venta),
+    CONSTRAINT FK_Ven_Medio FOREIGN KEY (id_medio_pago) REFERENCES SELECT_US.Medio_Pago(id_medio_pago)
 );
 
--- Tablas de Reservas/Propuestas Detalle (Relaciones N a N)
+CREATE TABLE SELECT_US.Venta_Propuesta (
+    id_venta BIGINT NOT NULL,
+    id_propuesta BIGINT NOT NULL,
+    PRIMARY KEY (id_venta, id_propuesta),
+    CONSTRAINT FK_VP_Venta FOREIGN KEY (id_venta) REFERENCES SELECT_US.Venta(id_venta),
+    CONSTRAINT FK_VP_Prop FOREIGN KEY (id_propuesta) REFERENCES SELECT_US.Propuesta(id_propuesta)
+);
+
+-- Tablas de Reservas/Propuestas
 CREATE TABLE SELECT_US.Reserva_Vuelo (
     cod_reserva NVARCHAR(255) PRIMARY KEY,
     cantidad INT,
     precio_unitario DECIMAL(18,2),
     subtotal DECIMAL(18,2),
     id_venta BIGINT NOT NULL,
-    id_vuelo BIGINT NOT NULL
+    id_vuelo BIGINT NOT NULL,
+    CONSTRAINT FK_ResVuelo_Ven FOREIGN KEY (id_venta) REFERENCES SELECT_US.Venta(id_venta),
+    CONSTRAINT FK_ResVuelo_Vuelo FOREIGN KEY (id_vuelo) REFERENCES SELECT_US.Vuelo(id_vuelo)
+
 );
 
 CREATE TABLE SELECT_US.Reserva_Habitacion (
@@ -329,7 +340,10 @@ CREATE TABLE SELECT_US.Reserva_Habitacion (
     precio_unitario DECIMAL(18,2),
     subtotal DECIMAL(18,2),
     id_venta BIGINT NOT NULL,
-    id_habitacion BIGINT NOT NULL
+    id_habitacion BIGINT NOT NULL,
+    CONSTRAINT FK_ResHab_Ven FOREIGN KEY (id_venta) REFERENCES SELECT_US.Venta(id_venta),
+    CONSTRAINT FK_ResHab_Hab FOREIGN KEY (id_habitacion) REFERENCES SELECT_US.Habitacion(id_habitacion)
+
 );
 
 CREATE TABLE SELECT_US.Reserva_Excursion (
@@ -339,7 +353,9 @@ CREATE TABLE SELECT_US.Reserva_Excursion (
     precio_unitario DECIMAL(18,2),
     subtotal DECIMAL(18,2),
     id_venta BIGINT NOT NULL,
-    id_excursion BIGINT NOT NULL
+    id_excursion BIGINT NOT NULL,
+    CONSTRAINT FK_ResExc_Ven FOREIGN KEY (id_venta) REFERENCES SELECT_US.Venta(id_venta),
+    CONSTRAINT FK_ResExc_Exc FOREIGN KEY (id_excursion) REFERENCES SELECT_US.Excursion(id_excursion)
 );
 
 CREATE TABLE SELECT_US.Propuesta_Vuelo (
@@ -348,7 +364,10 @@ CREATE TABLE SELECT_US.Propuesta_Vuelo (
     cantidad INT,
     precio_unitario DECIMAL(18,2),
     subtotal DECIMAL(18,2),
-    PRIMARY KEY (id_propuesta, id_vuelo)
+    PRIMARY KEY (id_propuesta, id_vuelo),
+    CONSTRAINT FK_PropVuelo_Prop FOREIGN KEY (id_propuesta) REFERENCES SELECT_US.Propuesta(id_propuesta),
+    CONSTRAINT FK_PropVuelo_Vuelo FOREIGN KEY (id_vuelo) REFERENCES SELECT_US.Vuelo(id_vuelo)
+
 );
 
 CREATE TABLE SELECT_US.Propuesta_Habitacion (
@@ -359,7 +378,9 @@ CREATE TABLE SELECT_US.Propuesta_Habitacion (
     cantidad INT,
     precio_unitario DECIMAL(18,2),
     subtotal DECIMAL(18,2),
-    PRIMARY KEY (id_propuesta, id_habitacion)
+    PRIMARY KEY (id_propuesta, id_habitacion),
+    CONSTRAINT FK_PropHab_Prop FOREIGN KEY (id_propuesta) REFERENCES SELECT_US.Propuesta(id_propuesta),
+    CONSTRAINT FK_PropHab_Hab FOREIGN KEY (id_habitacion) REFERENCES SELECT_US.Habitacion(id_habitacion)
 );
 
 CREATE TABLE SELECT_US.Encuesta (
@@ -374,66 +395,15 @@ CREATE TABLE SELECT_US.Valoracion_Aspecto (
     id_encuesta BIGINT NOT NULL,
     id_aspecto BIGINT NOT NULL,
     puntaje INT,
-    PRIMARY KEY (id_encuesta, id_aspecto)
+    PRIMARY KEY (id_encuesta, id_aspecto),
+    CONSTRAINT FK_Val_Enc FOREIGN KEY (id_encuesta) REFERENCES SELECT_US.Encuesta(id_encuesta),
+    CONSTRAINT FK_Val_Asp FOREIGN KEY (id_aspecto) REFERENCES SELECT_US.Aspecto(id_aspecto)
 );
 
--- =========================================================================================
--- CREACIÓN DE CLAVES FORÁNEAS (ALTER TABLES)
--- =========================================================================================
-ALTER TABLE SELECT_US.Ciudad ADD CONSTRAINT FK_Ciu_Pais FOREIGN KEY (id_pais) REFERENCES SELECT_US.Pais(id_pais);
-ALTER TABLE SELECT_US.Localidad ADD CONSTRAINT FK_Loc_Prov FOREIGN KEY (id_provincia) REFERENCES SELECT_US.Provincia(id_provincia);
-ALTER TABLE SELECT_US.Domicilio ADD CONSTRAINT FK_Dom_Loc FOREIGN KEY (id_localidad) REFERENCES SELECT_US.Localidad(id_localidad);
-ALTER TABLE SELECT_US.Aeropuerto ADD CONSTRAINT FK_Aero_Pais FOREIGN KEY (id_pais) REFERENCES SELECT_US.Pais(id_pais);
-ALTER TABLE SELECT_US.Aeropuerto ADD CONSTRAINT FK_Aero_Ciudad FOREIGN KEY (id_ciudad) REFERENCES SELECT_US.Ciudad(id_ciudad);
-ALTER TABLE SELECT_US.Aerolinea ADD CONSTRAINT FK_AeroLin_Pais FOREIGN KEY (id_pais) REFERENCES SELECT_US.Pais(id_pais);
-ALTER TABLE SELECT_US.Aerolinea ADD CONSTRAINT FK_AeroLin_Alianza FOREIGN KEY (id_alianza) REFERENCES SELECT_US.Alianza(id_alianza);
-ALTER TABLE SELECT_US.Hospedaje ADD CONSTRAINT FK_Hosp_Ciudad FOREIGN KEY (id_ciudad) REFERENCES SELECT_US.Ciudad(id_ciudad);
-ALTER TABLE SELECT_US.Hospedaje ADD CONSTRAINT FK_Hosp_Dom FOREIGN KEY (id_domicilio) REFERENCES SELECT_US.Domicilio(id_domicilio);
-ALTER TABLE SELECT_US.Habitacion ADD CONSTRAINT FK_Hab_Hosp FOREIGN KEY (id_hospedaje) REFERENCES SELECT_US.Hospedaje(id_hospedaje);
-ALTER TABLE SELECT_US.Excursion ADD CONSTRAINT FK_Exc_Prov FOREIGN KEY (id_proveedor) REFERENCES SELECT_US.Proveedor(id_proveedor);
-ALTER TABLE SELECT_US.Agencia ADD CONSTRAINT FK_Agencia_Dom FOREIGN KEY (id_domicilio) REFERENCES SELECT_US.Domicilio(id_domicilio);
-ALTER TABLE SELECT_US.Agente ADD CONSTRAINT FK_Agente_Agencia FOREIGN KEY (id_agencia) REFERENCES SELECT_US.Agencia(id_agencia);
-ALTER TABLE SELECT_US.Agente ADD CONSTRAINT FK_Agente_Dom FOREIGN KEY (id_domicilio) REFERENCES SELECT_US.Domicilio(id_domicilio);
-ALTER TABLE SELECT_US.Cliente ADD CONSTRAINT FK_Cli_Dom FOREIGN KEY (id_domicilio) REFERENCES SELECT_US.Domicilio(id_domicilio);
-ALTER TABLE SELECT_US.Vuelo ADD CONSTRAINT FK_Vuelo_AeroSalida FOREIGN KEY (id_aeropuerto_salida) REFERENCES SELECT_US.Aeropuerto(id_aeropuerto);
-ALTER TABLE SELECT_US.Vuelo ADD CONSTRAINT FK_Vuelo_AeroLlegada FOREIGN KEY (id_aeropuerto_llegada) REFERENCES SELECT_US.Aeropuerto(id_aeropuerto);
-ALTER TABLE SELECT_US.Vuelo ADD CONSTRAINT FK_Vuelo_AeroLin FOREIGN KEY (id_aerolinea) REFERENCES SELECT_US.Aerolinea(id_aerolinea);
-ALTER TABLE SELECT_US.Solicitud ADD CONSTRAINT FK_Sol_Cli FOREIGN KEY (id_cliente) REFERENCES SELECT_US.Cliente(id_cliente);
-ALTER TABLE SELECT_US.Solicitud ADD CONSTRAINT FK_Sol_Agt FOREIGN KEY (id_agente) REFERENCES SELECT_US.Agente(legajo);
-ALTER TABLE SELECT_US.Detalle_Solicitud ADD CONSTRAINT FK_DetSol_Sol FOREIGN KEY (id_solicitud) REFERENCES SELECT_US.Solicitud(id_solicitud);
-ALTER TABLE SELECT_US.Detalle_Solicitud ADD CONSTRAINT FK_DetSol_Ciudad FOREIGN KEY (id_ciudad) REFERENCES SELECT_US.Ciudad(id_ciudad);
-ALTER TABLE SELECT_US.Propuesta ADD CONSTRAINT FK_Prop_Sol FOREIGN KEY (id_solicitud) REFERENCES SELECT_US.Solicitud(id_solicitud);
-ALTER TABLE SELECT_US.Propuesta ADD CONSTRAINT FK_Prop_Agt FOREIGN KEY (id_agente) REFERENCES SELECT_US.Agente(legajo);
-ALTER TABLE SELECT_US.Propuesta ADD CONSTRAINT FK_Prop_Estado FOREIGN KEY (id_estado) REFERENCES SELECT_US.Estado_Propuesta(id_estado);
-ALTER TABLE SELECT_US.Venta_Propuesta ADD CONSTRAINT FK_VP_Venta FOREIGN KEY (id_venta) REFERENCES SELECT_US.Venta(id_venta);
-ALTER TABLE SELECT_US.Venta_Propuesta ADD CONSTRAINT FK_VP_Prop FOREIGN KEY (id_propuesta) REFERENCES SELECT_US.Propuesta(id_propuesta);
-ALTER TABLE SELECT_US.Venta ADD CONSTRAINT FK_Ven_Cli FOREIGN KEY (id_cliente) REFERENCES SELECT_US.Cliente(id_cliente);
-ALTER TABLE SELECT_US.Venta ADD CONSTRAINT FK_Ven_Canal FOREIGN KEY (id_canal_venta) REFERENCES SELECT_US.Canal_Venta(id_canal_venta);
-ALTER TABLE SELECT_US.Venta ADD CONSTRAINT FK_Ven_Medio FOREIGN KEY (id_medio_pago) REFERENCES SELECT_US.Medio_Pago(id_medio_pago);
-ALTER TABLE SELECT_US.Reserva_Vuelo ADD CONSTRAINT FK_ResVuelo_Ven FOREIGN KEY (id_venta) REFERENCES SELECT_US.Venta(id_venta);
-ALTER TABLE SELECT_US.Reserva_Vuelo ADD CONSTRAINT FK_ResVuelo_Vuelo FOREIGN KEY (id_vuelo) REFERENCES SELECT_US.Vuelo(id_vuelo);
-ALTER TABLE SELECT_US.Reserva_Habitacion ADD CONSTRAINT FK_ResHab_Ven FOREIGN KEY (id_venta) REFERENCES SELECT_US.Venta(id_venta);
-ALTER TABLE SELECT_US.Reserva_Habitacion ADD CONSTRAINT FK_ResHab_Hab FOREIGN KEY (id_habitacion) REFERENCES SELECT_US.Habitacion(id_habitacion);
-ALTER TABLE SELECT_US.Reserva_Excursion ADD CONSTRAINT FK_ResExc_Ven FOREIGN KEY (id_venta) REFERENCES SELECT_US.Venta(id_venta);
-ALTER TABLE SELECT_US.Reserva_Excursion ADD CONSTRAINT FK_ResExc_Exc FOREIGN KEY (id_excursion) REFERENCES SELECT_US.Excursion(id_excursion);
-ALTER TABLE SELECT_US.Propuesta_Vuelo ADD CONSTRAINT FK_PropVuelo_Prop FOREIGN KEY (id_propuesta) REFERENCES SELECT_US.Propuesta(id_propuesta);
-ALTER TABLE SELECT_US.Propuesta_Vuelo ADD CONSTRAINT FK_PropVuelo_Vuelo FOREIGN KEY (id_vuelo) REFERENCES SELECT_US.Vuelo(id_vuelo);
-ALTER TABLE SELECT_US.Propuesta_Habitacion ADD CONSTRAINT FK_PropHab_Prop FOREIGN KEY (id_propuesta) REFERENCES SELECT_US.Propuesta(id_propuesta);
-ALTER TABLE SELECT_US.Propuesta_Habitacion ADD CONSTRAINT FK_PropHab_Hab FOREIGN KEY (id_habitacion) REFERENCES SELECT_US.Habitacion(id_habitacion);
-ALTER TABLE SELECT_US.Encuesta ADD CONSTRAINT FK_Enc_Cli FOREIGN KEY (id_cliente) REFERENCES SELECT_US.Cliente(id_cliente);
-ALTER TABLE SELECT_US.Encuesta ADD CONSTRAINT FK_Enc_Agt FOREIGN KEY (id_agente) REFERENCES SELECT_US.Agente(legajo);
-ALTER TABLE SELECT_US.Valoracion_Aspecto ADD CONSTRAINT FK_Val_Enc FOREIGN KEY (id_encuesta) REFERENCES SELECT_US.Encuesta(id_encuesta);
-ALTER TABLE SELECT_US.Valoracion_Aspecto ADD CONSTRAINT FK_Val_Asp FOREIGN KEY (id_aspecto) REFERENCES SELECT_US.Aspecto(id_aspecto);
 GO
-
--- =========================================================================================
--- PARTE 2: STORED PROCEDURES DE TABLAS MAESTRAS E INTERMEDIAS
--- =========================================================================================
-
--- ---------------------------------------------------------
--- SPs de Tablas Fuertes (Sin dependencias)
--- ---------------------------------------------------------
-
+-- ==========================================================================================
+-- CREACIÓN DE PROCEDURES
+-- ==========================================================================================
 CREATE PROCEDURE SELECT_US.migrar_provincias
 AS
 BEGIN
@@ -451,8 +421,7 @@ AS
 BEGIN
     INSERT INTO SELECT_US.Pais (nombre)
     SELECT 
-        -- Al agruparlos, usamos MAX() para quedarnos con una sola versión del texto
-        -- (SQL elegirá una, generalmente la que se cruce primero o por orden alfabético)
+        -- Al agruparlos, usamos MAX() para quedarnos con una sola versión del texto, la primera que aparezca en la tabla Maestra.
         MAX(pais_original) 
     FROM (
         SELECT Aeropuerto_Salida_Pais as pais_original FROM gd_esquema.Maestra WHERE Aeropuerto_Salida_Pais IS NOT NULL
@@ -463,7 +432,7 @@ BEGIN
         UNION
         SELECT Hospedaje_Pais as pais_original FROM gd_esquema.Maestra WHERE Hospedaje_Pais IS NOT NULL
     ) AS paises_unidos
-    -- ¡Acá está el truco! Agrupamos ignorando tildes y mayúsculas
+    -- Agrupamos ignorando tildes y mayúsculas
     GROUP BY pais_original COLLATE Latin1_General_CI_AI;
 END
 GO
@@ -509,10 +478,6 @@ BEGIN
     WHERE Proveedor_Nombre IS NOT NULL;
 END
 GO
-
--- ---------------------------------------------------------
--- SPs de Tablas Intermedias (Requieren mapear IDs)
--- ---------------------------------------------------------
 
 CREATE PROCEDURE SELECT_US.migrar_localidades
 AS
@@ -568,8 +533,6 @@ BEGIN
 
         UNION
         
-        -- ¡AGREGAMOS LAS DIRECCIONES DE LOS HOSPEDAJES!
-        -- Como el hospedaje no tiene localidad en la Maestra, forzamos un NULL
         SELECT m.Hospedaje_Direccion as direccion, NULL as id_localidad
         FROM gd_esquema.Maestra m
         WHERE m.Hospedaje_Direccion IS NOT NULL
@@ -577,9 +540,6 @@ BEGIN
     GROUP BY direccion COLLATE Latin1_General_CI_AI, id_localidad;
 END
 GO
--- ---------------------------------------------------------
--- SPs de Entidades Principales (Clientes, Agentes, Agencias)
--- ---------------------------------------------------------
 
 CREATE PROCEDURE SELECT_US.migrar_agencias
 AS
@@ -606,8 +566,8 @@ BEGIN
     INSERT INTO SELECT_US.Cliente (dni, nombre, apellido, telefono, mail, fecha_nac, id_domicilio)
     SELECT 
         m.Cliente_Dni,
-        MAX(m.Cliente_Nombre),
-        MAX(m.Cliente_Apellido),
+        m.Cliente_Nombre,
+        m.Cliente_Apellido,
         MAX(m.Cliente_Tel),
         MAX(m.Cliente_Mail),
         MAX(m.Cliente_Fecha_Nac),
@@ -617,7 +577,7 @@ BEGIN
     LEFT JOIN SELECT_US.Localidad l ON l.nombre COLLATE Latin1_General_CI_AI = m.Cliente_Localidad COLLATE Latin1_General_CI_AI AND l.id_provincia = p.id_provincia
     LEFT JOIN SELECT_US.Domicilio d ON d.direccion COLLATE Latin1_General_CI_AI = m.Cliente_Direccion COLLATE Latin1_General_CI_AI AND d.id_localidad = l.id_localidad
     WHERE m.Cliente_Dni IS NOT NULL
-    GROUP BY m.Cliente_Dni; 
+    GROUP BY m.Cliente_Dni, m.Cliente_Nombre, m.Cliente_Apellido; 
 END
 GO
 
@@ -691,13 +651,7 @@ BEGIN
 END
 GO
 
--- =========================================================================================
--- PARTE 3: STORED PROCEDURES DE SERVICIOS Y TRANSACCIONES
--- =========================================================================================
 
--- ---------------------------------------------------------
--- 3.1 SPs de Servicios Turísticos
--- ---------------------------------------------------------
 CREATE PROCEDURE SELECT_US.migrar_aeropuertos
 AS
 BEGIN
@@ -745,14 +699,13 @@ BEGIN
     LEFT JOIN SELECT_US.Alianza a 
         ON m.Aerolinea_Alianza COLLATE Latin1_General_CI_AI = a.nombre COLLATE Latin1_General_CI_AI
     WHERE m.Aerolinea_Codigo IS NOT NULL
-    GROUP BY m.Aerolinea_Codigo; -- Agrupamos por el código de la aerolínea
+    GROUP BY m.Aerolinea_Codigo; 
 END
 GO
 
 CREATE PROCEDURE SELECT_US.migrar_vuelos
 AS
 BEGIN
-    -- Asumimos que la combinación de fechas, aeropuertos y aerolínea hace único al vuelo
     INSERT INTO SELECT_US.Vuelo (fecha_salida, horario_salida, fecha_llegada, horario_llegada, duracion, precio, incluye_carry, incluye_valija, id_aeropuerto_salida, id_aeropuerto_llegada, id_aerolinea)
     SELECT DISTINCT
         m.Vuelo_Fecha_Salida,
@@ -827,9 +780,6 @@ BEGIN
 END
 GO
 
--- ---------------------------------------------------------
--- 3.2 SPs de Transacciones y Reservas (Las más pesadas)
--- ---------------------------------------------------------
 
 CREATE PROCEDURE SELECT_US.migrar_propuestas
 AS
@@ -872,6 +822,8 @@ BEGIN
         a.legajo
     FROM gd_esquema.Maestra m
     JOIN SELECT_US.Cliente c ON c.dni = m.Cliente_Dni
+        AND c.nombre = m.Cliente_Nombre
+        AND c.apellido = m.Cliente_Apellido
     JOIN SELECT_US.Agente a ON a.legajo = m.Agente_Legajo
     WHERE m.Solicitud_Nro_Solicitud IS NOT NULL;
 END
@@ -906,7 +858,7 @@ BEGIN
         cv.id_canal_venta,
         mp.id_medio_pago
     FROM gd_esquema.Maestra m
-    JOIN SELECT_US.Cliente c ON c.dni = m.Cliente_Dni
+    JOIN SELECT_US.Cliente c ON c.dni = m.Cliente_Dni AND c.nombre = m.Cliente_Nombre AND c.apellido = m.Cliente_Apellido
     JOIN SELECT_US.Canal_Venta cv ON cv.nombre = m.Venta_Canal_Venta
     JOIN SELECT_US.Medio_Pago mp ON mp.nombre = m.Venta_Medio_Pago
     WHERE m.Venta_Nro_Venta IS NOT NULL;
@@ -961,7 +913,7 @@ BEGIN
     INSERT INTO SELECT_US.Reserva_Excursion (cod_reserva, cantidad, precio_unitario, subtotal, fecha_reserva, id_venta, id_excursion)
     SELECT DISTINCT
         m.Detalle_Venta_Excursion_Cod_Reserva,
-        m.Detalle_Venta_Excursion_Cant, -- Corregido (en la maestra dice Cant)
+        m.Detalle_Venta_Excursion_Cant, 
         m.Detalle_Venta_Excursion_Precio_Unitario,
         m.Detalle_Venta_Excursion_Subtotal,
         m.Detalle_Venta_Excursion_Fecha_Reserva,
@@ -1013,7 +965,7 @@ BEGIN
 END
 GO
 
-Create PROCEDURE SELECT_US.migrar_encuestas
+CREATE PROCEDURE SELECT_US.migrar_encuestas
 AS
 BEGIN
     INSERT INTO SELECT_US.Encuesta (id_encuesta, fecha_realizacion, comentarios, id_cliente, id_agente)
@@ -1025,8 +977,11 @@ BEGIN
         a.legajo
     FROM gd_esquema.Maestra m
     JOIN SELECT_US.Cliente c ON c.dni = m.Cliente_Dni
+        AND c.nombre = m.Cliente_Nombre
+        AND c.apellido = m.Cliente_Apellido
     JOIN SELECT_US.Agente a ON a.legajo = m.Agente_Legajo
     WHERE m.Encuesta_Codigo_Encuesta IS NOT NULL;
+
 END
 GO
 
@@ -1052,10 +1007,9 @@ BEGIN
 END
 GO
 
--- =========================================================================================
--- PARTE 4: EJECUCIÓN DE LA MIGRACIÓN
--- =========================================================================================
--- 1. Maestras puras
+-- ==========================================================================================
+-- EJECUTANDO PROCEDURES
+-- ==========================================================================================
 EXEC SELECT_US.migrar_provincias;
 EXEC SELECT_US.migrar_paises;
 EXEC SELECT_US.migrar_ciudades;
@@ -1064,81 +1018,35 @@ EXEC SELECT_US.migrar_medios_pago;
 EXEC SELECT_US.migrar_aspectos;
 EXEC SELECT_US.migrar_alianzas;
 EXEC SELECT_US.migrar_proveedores;
-
--- 2. Intermedias
 EXEC SELECT_US.migrar_localidades;
 EXEC SELECT_US.migrar_domicilios;
 EXEC SELECT_US.migrar_aeropuertos;
 EXEC SELECT_US.migrar_aerolineas;
-
--- 3. Entidades Principales
 EXEC SELECT_US.migrar_agencias;
 EXEC SELECT_US.migrar_clientes;
 EXEC SELECT_US.migrar_agentes;
-
--- 4. Servicios
 EXEC SELECT_US.migrar_vuelos;
 EXEC SELECT_US.migrar_hospedajes;
 EXEC SELECT_US.migrar_habitaciones;
 EXEC SELECT_US.migrar_excursiones;
-
-
 EXEC SELECT_US.migrar_estados_propuesta;
-
--- Transacciones
 EXEC SELECT_US.migrar_solicitudes;
-EXEC SELECT_US.migrar_detalle_solicitudes; -- Faltaba ejecutar este
+EXEC SELECT_US.migrar_detalle_solicitudes; 
 EXEC SELECT_US.migrar_propuestas;
 EXEC SELECT_US.migrar_ventas;
-EXEC SELECT_US.migrar_venta_propuesta; -- El nuevo intermedio
-
--- Reservas de Ventas
+EXEC SELECT_US.migrar_venta_propuesta; 
 EXEC SELECT_US.migrar_reservas_vuelos;
 EXEC SELECT_US.migrar_reservas_habitaciones;
 EXEC SELECT_US.migrar_reservas_excursiones;
-
--- Detalles de Propuestas y Encuestas
 EXEC SELECT_US.migrar_propuesta_vuelo;
 EXEC SELECT_US.migrar_propuesta_habitacion;
 EXEC SELECT_US.migrar_encuestas;
 EXEC SELECT_US.migrar_valoracion_aspecto;
 GO
-
--- =========================================================================================
--- PARTE 5: ÍNDICES RECOMENDADOS (Para performance en las correcciones)
--- =========================================================================================
+-- ==========================================================================================
+-- CREACION DE INDICES
+-- ==========================================================================================
 CREATE NONCLUSTERED INDEX IX_Venta_Cliente ON SELECT_US.Venta(id_cliente);
 CREATE NONCLUSTERED INDEX IX_Solicitud_Cliente ON SELECT_US.Solicitud(id_cliente);
 CREATE NONCLUSTERED INDEX IX_Vuelo_Aerolinea ON SELECT_US.Vuelo(id_aerolinea);
 GO
-
---Completar los Stored Procedures faltantes: 
-    --Reserva_Habitacion y Reserva_Excursion.
-    --Propuesta_Vuelo y Propuesta_Habitacion.
-    --Encuesta y Valoracion_Aspecto
-
-/*
-Nota sobre Hospedajes: [gd_esquema].[Maestra]
-En la tabla Maestra el hospedaje tiene Ciudad y Pais, pero no tiene Provincia.
-Como en tu DER la Localidad requiere sí o sí una Provincia (id_provincia NOT NULL),
-van a tener que decidir en su Estrategia.pdf cómo manejan esto 
-(por ejemplo, insertando una provincia genérica "Sin Especificar" 
-o mapeando la ciudad del hospedaje directamente a la tabla Localidad sin provincia,
-lo que implicaría cambiar el DER). 
-Para este script, usé las localidades de Agencias, Agentes y Clientes que sí vienen con provincia.
-*/
-
-
---revisar estado de propuesta si debe ser o no una entidad
-
--- Revisar logica de migrar_paises
-
--- linea 535 revisar si pueden haber dni duplicados
-
-
---Agregar detalle de solicitud
-
-
---Estado propuesta, Ciudad no existen, propuesta_venta
-
---Todo relacionado con Habitacion, hospedaje no funciona
