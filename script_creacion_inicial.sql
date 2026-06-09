@@ -230,6 +230,7 @@ CREATE TABLE SELECT_US.Venta (
     id_cliente BIGINT NOT NULL,
     id_canal_venta BIGINT NOT NULL,
     id_medio_pago BIGINT NOT NULL,
+    CONSTRAINT FK_Ven_Agente FOREIGN KEY (legajo_agente) REFERENCES SELECT_US.Agente(legajo)
     CONSTRAINT FK_Ven_Cli FOREIGN KEY (id_cliente) REFERENCES SELECT_US.Cliente(id_cliente),
     CONSTRAINT FK_Ven_Canal FOREIGN KEY (id_canal_venta) REFERENCES SELECT_US.Canal_Venta(id_canal_venta),
     CONSTRAINT FK_Ven_Medio FOREIGN KEY (id_medio_pago) REFERENCES SELECT_US.Medio_Pago(id_medio_pago)
@@ -771,7 +772,7 @@ GO
 CREATE PROCEDURE SELECT_US.migrar_ventas
 AS
 BEGIN
-    INSERT INTO SELECT_US.Venta (id_venta, fecha, subtotal, descuento, importe_total, id_cliente, id_canal_venta, id_medio_pago)
+    INSERT INTO SELECT_US.Venta (id_venta, fecha, subtotal, descuento, importe_total, id_cliente, id_canal_venta, id_medio_pago,legajo_agente)
     SELECT DISTINCT
         m.Venta_Nro_Venta,
         m.Venta_Fecha_Venta,
@@ -780,11 +781,13 @@ BEGIN
         m.Venta_Importe_Total,
         c.id_cliente,
         cv.id_canal_venta,
-        mp.id_medio_pago
+        mp.id_medio_pago,
+        a.legajo
     FROM gd_esquema.Maestra m
     JOIN SELECT_US.Cliente c ON c.dni = m.Cliente_Dni AND c.nombre = m.Cliente_Nombre AND c.apellido = m.Cliente_Apellido
     JOIN SELECT_US.Canal_Venta cv ON cv.nombre = m.Venta_Canal_Venta
     JOIN SELECT_US.Medio_Pago mp ON mp.nombre = m.Venta_Medio_Pago
+    JOIN SELECT_US.Agente a ON a.legajo = m.Agente_Legajo
     WHERE m.Venta_Nro_Venta IS NOT NULL;
 END
 GO
