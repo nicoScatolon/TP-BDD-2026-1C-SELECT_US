@@ -230,7 +230,8 @@ CREATE TABLE SELECT_US.Venta (
     id_cliente BIGINT NOT NULL,
     id_canal_venta BIGINT NOT NULL,
     id_medio_pago BIGINT NOT NULL,
-    CONSTRAINT FK_Ven_Agente FOREIGN KEY (legajo_agente) REFERENCES SELECT_US.Agente(legajo)
+    legajo_agente BIGINT NOT NULL,
+    CONSTRAINT FK_Ven_Agente FOREIGN KEY (legajo_agente) REFERENCES SELECT_US.Agente(legajo),
     CONSTRAINT FK_Ven_Cli FOREIGN KEY (id_cliente) REFERENCES SELECT_US.Cliente(id_cliente),
     CONSTRAINT FK_Ven_Canal FOREIGN KEY (id_canal_venta) REFERENCES SELECT_US.Canal_Venta(id_canal_venta),
     CONSTRAINT FK_Ven_Medio FOREIGN KEY (id_medio_pago) REFERENCES SELECT_US.Medio_Pago(id_medio_pago)

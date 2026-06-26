@@ -409,3 +409,139 @@ CREATE NONCLUSTERED INDEX IX_BI_FE_Tiempo       ON SELECT_US.BI_Fact_Encuesta(id
 CREATE NONCLUSTERED INDEX IX_BI_FE_Agente       ON SELECT_US.BI_Fact_Encuesta(id_agente_dim);
 CREATE NONCLUSTERED INDEX IX_BI_FE_Aspecto      ON SELECT_US.BI_Fact_Encuesta(id_aspecto_dim);
 GO
+
+
+-- ==========================================================================================
+-- CREACIÓN DE VISTAS PARA EL TABLERO DE CONTROL (BI)
+-- ==========================================================================================
+
+-- 1. Ticket promedio. Valor promedio de venta mensual según rango etario de cliente y canal de venta.
+
+GO
+CREATE VIEW SELECT_US.VW_BI_Ticket_Promedio_Mensual AS
+SELECT 
+    t.mes,
+    c.rango_etario,
+    cv.descripcion AS canal_venta,
+    CAST(AVG(fv.importe_total_venta) AS DECIMAL(18,2)) AS ticket_promedio -- ta raro el resultado, todos similares y altos montos
+FROM SELECT_US.BI_Fact_Venta fv
+JOIN SELECT_US.BI_Tiempo_Dim t ON fv.id_tiempo = t.id_tiempo
+JOIN SELECT_US.BI_Cliente_Dim c ON fv.id_cliente_dim = c.id_cliente_dim
+JOIN SELECT_US.BI_Canal_Venta_Dim cv ON fv.id_canal_dim = cv.id_canal_dim
+GROUP BY t.mes, c.rango_etario, cv.descripcion;
+GO
+
+-- 2. Distribución de Facturación: Porcentaje correspondiente a cada tipo de servicio, por cuatrimestre/año.
+CREATE VIEW SELECT_US.VW_BI_Distribucion_Facturacion_Servicio AS
+SELECT 
+    t.anio,
+    t.cuatrimestre,
+    ts.descripcion AS tipo_servicio,
+    SUM(fv.importe_total_venta) AS facturacion_total, --revisar
+    CAST((SUM(fv.importe_total_venta) * 100.0) / SUM(SUM(fv.importe_total_venta)) OVER (PARTITION BY t.anio, t.cuatrimestre) AS DECIMAL(5,2)) AS porcentaje_facturacion
+FROM SELECT_US.BI_Fact_Venta fv
+JOIN SELECT_US.BI_Tiempo_Dim t ON fv.id_tiempo = t.id_tiempo
+JOIN SELECT_US.BI_Tipo_Servicio_Dim ts ON fv.id_tipo_servicio_dim = ts.id_tipo_servicio_dim
+GROUP BY t.anio, t.cuatrimestre, ts.descripcion;
+GO
+
+-- 3. Ranking de solicitudes por temporadas: Cantidad agrupada por temporada/año y rango etario del cliente.
+CREATE VIEW SELECT_US.VW_BI_Ranking_Solicitudes_Temporada AS
+SELECT 
+    t.anio,
+    t.temporada,
+    c.rango_etario,
+    COUNT(fs.id_solicitud) AS cantidad_solicitudes
+FROM SELECT_US.BI_Fact_Solicitud fs
+JOIN SELECT_US.BI_Tiempo_Dim t ON fs.id_tiempo_solicitud = t.id_tiempo
+JOIN SELECT_US.BI_Cliente_Dim c ON fs.id_cliente_dim = c.id_cliente_dim
+GROUP BY t.anio, t.temporada, c.rango_etario;
+GO -- parece estar bien
+
+-- 4. Anticipación promedio de solicitudes: Segmentado por rango etario del cliente y cuatrimestre.
+CREATE VIEW SELECT_US.VW_BI_Anticipacion_Promedio_Solicitudes AS
+SELECT 
+    t.cuatrimestre,
+    c.rango_etario,
+    CAST(AVG(CAST(fs.dias_anticipacion AS DECIMAL(10,2))) AS DECIMAL(10,2)) AS promedio_dias_anticipacion
+FROM SELECT_US.BI_Fact_Solicitud fs
+JOIN SELECT_US.BI_Tiempo_Dim t ON fs.id_tiempo_solicitud = t.id_tiempo
+JOIN SELECT_US.BI_Cliente_Dim c ON fs.id_cliente_dim = c.id_cliente_dim
+WHERE fs.dias_anticipacion IS NOT NULL
+GROUP BY t.cuatrimestre, c.rango_etario;
+GO -- no hay menores de 25 años, deberíamos mostrar 0?
+
+-- 5. Tasa de aceptación de propuestas: Porcentaje de propuestas aceptadas sobre el total, por cuatrimestre.
+CREATE VIEW SELECT_US.VW_BI_Tasa_Aceptacion_Propuestas AS
+SELECT 
+    t.cuatrimestre,
+    COUNT(fp.id_propuesta) AS total_propuestas_emitidas,
+    SUM(CASE WHEN ed.descripcion LIKE '%Aceptada%' THEN 1 ELSE 0 END) AS total_propuestas_aceptadas,
+    CAST((SUM(CASE WHEN ed.descripcion LIKE '%Aceptada%' THEN 1.0 ELSE 0.0 END) * 100.0) / COUNT(fp.id_propuesta) AS DECIMAL(5,2)) AS porcentaje_aceptacion
+FROM SELECT_US.BI_Fact_Propuesta fp
+JOIN SELECT_US.BI_Tiempo_Dim t ON fp.id_tiempo_propuesta = t.id_tiempo
+JOIN SELECT_US.BI_Estado_Dim ed ON fp.id_estado_dim = ed.id_estado_dim
+GROUP BY t.cuatrimestre;
+GO --ta bien
+
+-- 6. Cotización promedio por temporada: Importe promedio, agrupado por temporada/año. Referencia: fecha de inicio de viaje.
+CREATE VIEW SELECT_US.VW_BI_Cotizacion_Promedio_Temporada AS
+SELECT 
+    t.anio,
+    t.temporada,
+    CAST(AVG(fp.importe_total_propuesta) AS DECIMAL(18,2)) AS cotizacion_promedio
+FROM SELECT_US.BI_Fact_Propuesta fp
+JOIN SELECT_US.BI_Tiempo_Dim t ON fp.id_tiempo_inicio_viaje = t.id_tiempo
+GROUP BY 
+    t.anio, t.temporada;
+GO --estan raros los valores
+
+-- 7. Tiempo promedio de respuesta: Segmentado por rango etario del agente y mes. Referencia: fecha de solicitud.
+CREATE VIEW SELECT_US.VW_BI_Tiempo_Promedio_Respuesta AS
+SELECT 
+    t.mes,
+    a.rango_etario AS rango_etario_agente,
+    CAST(AVG(CAST(fp.dias_respuesta_agente AS DECIMAL(10,2))) AS DECIMAL(10,2)) AS promedio_dias_respuesta
+FROM SELECT_US.BI_Fact_Propuesta fp
+JOIN SELECT_US.BI_Tiempo_Dim t ON fp.id_tiempo_solicitud = t.id_tiempo --hay q revisarlo
+JOIN SELECT_US.BI_Agente_Dim a ON fp.id_agente_dim = a.id_agente_dim
+WHERE fp.dias_respuesta_agente IS NOT NULL
+GROUP BY t.mes, a.rango_etario;
+GO
+
+-- 8. Desvío de presupuesto: Desvío promedio entre presupuesto estimado y propuesta generada.
+CREATE VIEW SELECT_US.VW_BI_Desvio_Promedio_Presupuesto AS
+SELECT 
+    t.anio,
+    t.cuatrimestre,
+    CAST(AVG(fp.desvio_presupuesto) AS DECIMAL(18,2)) AS desvio_promedio
+FROM SELECT_US.BI_Fact_Propuesta fp
+JOIN SELECT_US.BI_Tiempo_Dim t ON fp.id_tiempo_propuesta = t.id_tiempo
+WHERE fp.desvio_presupuesto IS NOT NULL
+GROUP BY 
+    t.anio, t.cuatrimestre;
+GO --rehacer por propuesta
+
+-- 9. Ranking de aspectos mejor y peor valorados: Promedio de puntaje por aspecto en cada cuatrimestre[cite: 226].
+CREATE VIEW SELECT_US.VW_BI_Ranking_Aspectos_Valorados AS
+SELECT 
+    t.cuatrimestre,
+    a.descripcion AS aspecto,
+    CAST(AVG(CAST(fe.puntaje AS DECIMAL(10,2))) AS DECIMAL(10,2)) AS puntaje_promedio
+FROM SELECT_US.BI_Fact_Encuesta fe
+JOIN SELECT_US.BI_Tiempo_Dim t ON fe.id_tiempo = t.id_tiempo
+JOIN SELECT_US.BI_Aspecto_Dim a ON fe.id_aspecto_dim = a.id_aspecto_dim
+GROUP BY t.cuatrimestre, a.descripcion;
+GO --parece q esta bien
+
+-- 10. Satisfacción promedio por agente: Puntaje obtenido, segmentado por rango etario del agente y mes[cite: 227].
+CREATE VIEW SELECT_US.VW_BI_Satisfaccion_Promedio_Agente AS
+SELECT 
+    t.mes,
+    a.rango_etario AS rango_etario_agente,
+    CAST(AVG(CAST(fe.puntaje AS DECIMAL(10,2))) AS DECIMAL(10,2)) AS puntaje_promedio_satisfaccion
+FROM SELECT_US.BI_Fact_Encuesta fe
+JOIN SELECT_US.BI_Tiempo_Dim t ON fe.id_tiempo = t.id_tiempo
+JOIN SELECT_US.BI_Agente_Dim a ON fe.id_agente_dim = a.id_agente_dim
+GROUP BY t.mes, a.rango_etario;
+GO --parece q está bien
