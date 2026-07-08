@@ -81,6 +81,7 @@ CREATE TABLE SELECT_US.BI_Fact_Solicitud (
 
 CREATE TABLE SELECT_US.BI_Fact_Propuesta (
     id_tiempo_propuesta         BIGINT NOT NULL,
+    id_tiempo_inicio_viaje      BIGINT NOT NULL,
     id_agente_rango_etario_dim  BIGINT NOT NULL,
     id_estado_dim               BIGINT NOT NULL,
     id_temporada_dim            BIGINT NOT NULL,
@@ -88,12 +89,14 @@ CREATE TABLE SELECT_US.BI_Fact_Propuesta (
     cant_propuestas             INT,
     desvio_presupuesto          DECIMAL(18,2),              
     dias_respuesta_agente       INT,                       
-    PRIMARY KEY (id_tiempo_propuesta, id_agente_rango_etario_dim, id_estado_dim, id_temporada_dim),
+    PRIMARY KEY (id_tiempo_propuesta, id_tiempo_inicio_viaje, id_agente_rango_etario_dim, id_estado_dim, id_temporada_dim),
     CONSTRAINT FK_BI_FP_TiempoProp  FOREIGN KEY (id_tiempo_propuesta) REFERENCES SELECT_US.BI_Tiempo_Dim(id_tiempo),
+    CONSTRAINT FK_BI_FP_TiempoViaje FOREIGN KEY (id_tiempo_inicio_viaje) REFERENCES SELECT_US.BI_Tiempo_Dim(id_tiempo),
     CONSTRAINT FK_BI_FP_RangoAgente FOREIGN KEY (id_agente_rango_etario_dim) REFERENCES SELECT_US.BI_Agente_Rango_Etario_Dim(id_rango_etario),
     CONSTRAINT FK_BI_FP_Estado      FOREIGN KEY (id_estado_dim) REFERENCES SELECT_US.BI_Estado_Dim(id_estado_dim),
     CONSTRAINT FK_BI_FP_Temporada   FOREIGN KEY (id_temporada_dim) REFERENCES SELECT_US.BI_Temporada_Dim(id_temporada)
 );
+GO
 
 CREATE TABLE SELECT_US.BI_Fact_Encuesta (
     id_tiempo                   BIGINT NOT NULL,
@@ -279,9 +282,10 @@ GO
 CREATE PROCEDURE SELECT_US.BI_poblar_fact_propuesta
 AS
 BEGIN
-    INSERT INTO SELECT_US.BI_Fact_Propuesta (id_tiempo_propuesta, id_agente_rango_etario_dim, id_estado_dim, id_temporada_dim, importe_total_propuesta, cant_propuestas, desvio_presupuesto, dias_respuesta_agente)
+    INSERT INTO SELECT_US.BI_Fact_Propuesta (id_tiempo_propuesta, id_tiempo_inicio_viaje, id_agente_rango_etario_dim, id_estado_dim, id_temporada_dim, importe_total_propuesta, cant_propuestas, desvio_presupuesto, dias_respuesta_agente)
     SELECT
         tprop.id_tiempo,
+        tinicio.id_tiempo,
         ra.id_rango_etario,
         ed.id_estado_dim,
         temp.id_temporada,
@@ -294,6 +298,7 @@ BEGIN
     JOIN SELECT_US.Agente a ON p.id_agente = a.legajo
     JOIN SELECT_US.Estado_Propuesta e_orig ON p.id_estado = e_orig.id_estado
     JOIN SELECT_US.BI_Tiempo_Dim tprop ON tprop.anio = YEAR(p.fecha_emision) AND tprop.mes = MONTH(p.fecha_emision)
+    JOIN SELECT_US.BI_Tiempo_Dim tinicio ON tinicio.anio = YEAR(p.fecha_desde) AND tinicio.mes = MONTH(p.fecha_desde)
     JOIN SELECT_US.BI_Estado_Dim ed ON ed.descripcion = e_orig.nombre
     CROSS APPLY (
         SELECT CASE
@@ -313,7 +318,7 @@ BEGIN
     ) as EdadAgtCalc
     JOIN SELECT_US.BI_Agente_Rango_Etario_Dim ra ON ra.descripcion = EdadAgtCalc.rango
     WHERE p.fecha_desde IS NOT NULL AND a.fecha_nac IS NOT NULL
-    GROUP BY tprop.id_tiempo, ra.id_rango_etario, ed.id_estado_dim, temp.id_temporada;
+    GROUP BY tprop.id_tiempo, tinicio.id_tiempo, ra.id_rango_etario, ed.id_estado_dim, temp.id_temporada;
 END
 GO
 
@@ -446,7 +451,7 @@ SELECT
     temp.descripcion AS temporada,
     CAST(SUM(fp.importe_total_propuesta) / NULLIF(SUM(fp.cant_propuestas), 0) AS DECIMAL(18,2)) AS cotizacion_promedio
 FROM SELECT_US.BI_Fact_Propuesta fp
-JOIN SELECT_US.BI_Tiempo_Dim t ON fp.id_tiempo_propuesta = t.id_tiempo
+JOIN SELECT_US.BI_Tiempo_Dim t ON fp.id_tiempo_inicio_viaje = t.id_tiempo
 JOIN SELECT_US.BI_Temporada_Dim temp ON fp.id_temporada_dim = temp.id_temporada
 GROUP BY t.anio, temp.descripcion;
 GO
@@ -467,13 +472,9 @@ GO
 -- 8. Desvío de presupuesto: Desvío promedio entre presupuesto estimado y propuesta generada.
 CREATE VIEW SELECT_US.VW_BI_Desvio_Promedio_Presupuesto AS
 SELECT 
-    t.anio,
-    t.cuatrimestre,
     CAST(SUM(fp.desvio_presupuesto) / NULLIF(SUM(fp.cant_propuestas), 0) AS DECIMAL(18,2)) AS desvio_promedio
 FROM SELECT_US.BI_Fact_Propuesta fp
-JOIN SELECT_US.BI_Tiempo_Dim t ON fp.id_tiempo_propuesta = t.id_tiempo
 WHERE fp.desvio_presupuesto IS NOT NULL
-GROUP BY t.anio, t.cuatrimestre;
 GO
 
 -- 9. Ranking de aspectos mejor y peor valorados: Promedio de puntaje por aspecto en cada cuatrimestre
@@ -497,7 +498,7 @@ SELECT
     a.descripcion AS rango_etario_agente,
     CAST(SUM(fe.puntaje) / CAST(NULLIF(SUM(fe.cant_encuestas), 0) AS DECIMAL) AS DECIMAL(10,2)) AS puntaje_promedio_satisfaccion
 FROM SELECT_US.BI_Fact_Encuesta fe
-JOIN SELECT_US.BI_Tiempo_Dim t ON fe.id_tiempo = t.id_tiempo
+JOIN SELECT_US.BI_Tiempo_Dim t ON fe.id_tiempo = ty.id_tiempo
 JOIN SELECT_US.BI_Agente_Rango_Etario_Dim a ON fe.id_agente_rango_etario_dim = a.id_rango_etario
 GROUP BY t.anio, t.mes, a.descripcion;
 GO
