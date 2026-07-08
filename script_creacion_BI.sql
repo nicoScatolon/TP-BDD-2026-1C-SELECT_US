@@ -498,7 +498,7 @@ SELECT
     a.descripcion AS rango_etario_agente,
     CAST(SUM(fe.puntaje) / CAST(NULLIF(SUM(fe.cant_encuestas), 0) AS DECIMAL) AS DECIMAL(10,2)) AS puntaje_promedio_satisfaccion
 FROM SELECT_US.BI_Fact_Encuesta fe
-JOIN SELECT_US.BI_Tiempo_Dim t ON fe.id_tiempo = ty.id_tiempo
+JOIN SELECT_US.BI_Tiempo_Dim t ON fe.id_tiempo = t.id_tiempo
 JOIN SELECT_US.BI_Agente_Rango_Etario_Dim a ON fe.id_agente_rango_etario_dim = a.id_rango_etario
 GROUP BY t.anio, t.mes, a.descripcion;
 GO

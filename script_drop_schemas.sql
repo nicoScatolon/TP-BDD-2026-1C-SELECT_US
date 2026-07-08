@@ -1,8 +1,7 @@
 USE [GD1C2026]
 GO
--- ==========================================================================================
+
 -- DROP DE TABLAS
--- ==========================================================================================
 DROP TABLE IF EXISTS SELECT_US.Venta_Propuesta;
 DROP TABLE IF EXISTS SELECT_US.Reserva_Vuelo;
 DROP TABLE IF EXISTS SELECT_US.Reserva_Habitacion;
@@ -35,9 +34,8 @@ DROP TABLE IF EXISTS SELECT_US.Aspecto;
 DROP TABLE IF EXISTS SELECT_US.Medio_Pago;
 DROP TABLE IF EXISTS SELECT_US.Canal_Venta;
 DROP TABLE IF EXISTS SELECT_US.Provincia;
--- ==========================================================================================
+
 -- DROP DE PROCEDURES
--- ==========================================================================================
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_provincias;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_paises;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_ciudades;
@@ -70,8 +68,7 @@ DROP PROCEDURE IF EXISTS SELECT_US.migrar_propuesta_vuelo;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_propuesta_habitacion;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_encuestas;
 DROP PROCEDURE IF EXISTS SELECT_US.migrar_valoracion_aspecto;
--- ==========================================================================================
+
 -- DROP DE SCHEMA
--- ==========================================================================================
 DROP SCHEMA IF EXISTS SELECT_US;
 GO
