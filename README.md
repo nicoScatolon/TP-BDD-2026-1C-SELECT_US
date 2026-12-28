@@ -6,7 +6,7 @@ Trabajo práctico grupal de Gestión de Datos / Bases de Datos (UTN FRBA, curso 
 - Franco Ibañez (213.798-7)
 - Mateo Brancato (215.121-2)
 - Nicolás Scatolon (214.125-5)
-- Franco German Carapezza (213.563-2 — responsable: `fcarapezza@frba.utn.edu.ar`)
+- Franco German Carapezza (213.563-2)
 
 ## Estructura del repositorio
 - `DER.jpeg`: Diagrama Entidad-Relación del modelo transaccional.
